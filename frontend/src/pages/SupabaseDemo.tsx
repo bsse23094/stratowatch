@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Database, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Database, Plus, RefreshCw } from 'lucide-react';
 import { api } from '../lib/api';
 
 type Item = {
@@ -23,7 +23,7 @@ export default function SupabaseDemo() {
     try {
       const data = await api.getItems();
       setItems(data);
-    } catch (err: any) {
+    } catch (err) {
       setError('Failed to fetch items. Make sure backend is running and Supabase is configured.');
       console.error(err);
     } finally {
@@ -32,6 +32,7 @@ export default function SupabaseDemo() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchItems();
   }, []);
 
@@ -46,7 +47,7 @@ export default function SupabaseDemo() {
       setTitle('');
       setDescription('');
       fetchItems();
-    } catch (err: any) {
+    } catch (err) {
       setError('Failed to create item. Check console for details.');
       console.error(err);
     } finally {
