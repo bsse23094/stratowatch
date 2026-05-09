@@ -58,6 +58,10 @@ app.use(cors({
 }));
 app.use(express.json());
 
+// ── Serve Frontend Static Files ──
+const frontendPath = path.join(process.cwd(), '../../packages/frontend/dist');
+app.use(express.static(frontendPath));
+
 // Attach io to request for routes to use
 app.use((req, _res, next) => {
   (req as any).io = io;
@@ -78,6 +82,11 @@ app.use('/api', captainRoutes);
 app.use('/api', assistanceRoutes);
 app.use('/api', shipEventRoutes);
 app.use('/api', maydayRoutes);
+
+// ── SPA Fallback (serve index.html for all other routes) ──
+app.get('*', (_req, res) => {
+  res.sendFile(path.join(frontendPath, 'index.html'));
+});
 
 // Error handling
 app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {

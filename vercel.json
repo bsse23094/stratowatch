@@ -1,0 +1,10 @@
+{
+  "buildCommand": "cd packages/backend && npm run build",
+  "outputDirectory": "packages/backend/dist",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.js"
+    }
+  ]
+}

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "ts-node --prefer-ts-exts src/index.ts",
-    "build": "tsc",
+    "build": "cd ../../packages/frontend && npm run build && cd ../backend && tsc",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit"
   },
