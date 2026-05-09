@@ -1,0 +1,18 @@
+services:
+  backend:
+    build: ./packages/backend
+    ports:
+      - "3001:3001"
+    env_file:
+      - .env
+    volumes:
+      - ./fleet.json:/app/fleet.json:ro
+    restart: unless-stopped
+
+  frontend:
+    build: ./packages/frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped

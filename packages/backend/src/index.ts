@@ -1,0 +1,98 @@
+// ═══════════════════════════════════════════════════════════
+// STRATOWATCH — Backend Entry Point
+// Fleet Command. Crisis Resolved.
+// ═══════════════════════════════════════════════════════════
+
+import dotenv from 'dotenv';
+dotenv.config({ path: process.env.NODE_ENV === 'production' ? '/app/.env' : undefined });
+
+import express from 'express';
+import cors from 'cors';
+import http from 'http';
+import { Server as SocketIOServer } from 'socket.io';
+import { logger } from './lib/logger';
+
+// Services
+import { fleetState } from './state/fleetState';
+import { initRouting } from './services/routingService';
+import { initGroq } from './services/groqService';
+import { initPersistence } from './services/persistenceService';
+import { startSimulator } from './services/simulator';
+import { setupSocketHandlers } from './socket/socketServer';
+
+// Routes
+import healthRoutes from './routes/healthRoutes';
+import fleetRoutes from './routes/fleetRoutes';
+import alertRoutes from './routes/alertRoutes';
+import directiveRoutes from './routes/directiveRoutes';
+import distressRoutes from './routes/distressRoutes';
+import zoneRoutes from './routes/zoneRoutes';
+import historyRoutes from './routes/historyRoutes';
+import aiRoutes from './routes/aiRoutes';
+import demoRoutes from './routes/demoRoutes';
+
+const PORT = parseInt(process.env.PORT || '3001', 10);
+
+// ── Express App ──
+const app = express();
+const server = http.createServer(app);
+
+// ── Socket.IO ──
+const io = new SocketIOServer(server, {
+  cors: { origin: '*', methods: ['GET', 'POST'] },
+  transports: ['websocket', 'polling'],
+});
+
+// ── Middleware ──
+app.use(cors());
+app.use(express.json());
+
+// Attach io to request for routes to use
+app.use((req, _res, next) => {
+  (req as any).io = io;
+  next();
+});
+
+// ── Routes ──
+app.use('/api', healthRoutes);
+app.use('/api', fleetRoutes);
+app.use('/api', alertRoutes);
+app.use('/api', directiveRoutes);
+app.use('/api', distressRoutes);
+app.use('/api', zoneRoutes);
+app.use('/api', historyRoutes);
+app.use('/api', aiRoutes);
+app.use('/api', demoRoutes);
+
+// Error handling
+app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  logger.error(err.stack || err.message);
+  res.status(500).json({ error: 'Internal server error' });
+});
+
+// ── Initialize ──
+logger.info('═══════════════════════════════════════════════════');
+logger.info('  STRATOWATCH — Fleet Command. Crisis Resolved.');
+logger.info('═══════════════════════════════════════════════════');
+
+fleetState.initialize();
+logger.ok(`Fleet loaded: ${fleetState.getAllShips().length} ships`);
+
+initRouting();
+logger.ok('Routing service initialized');
+
+initGroq();
+initPersistence();
+
+// ── Socket.IO handlers ──
+setupSocketHandlers(io);
+
+// ── Start simulator ──
+startSimulator(io);
+
+// ── Start server ──
+server.listen(PORT, '0.0.0.0', () => {
+  logger.ok(`Backend running on http://0.0.0.0:${PORT}`);
+  logger.info(`Health: http://localhost:${PORT}/api/health`);
+  logger.info(`Fleet:  http://localhost:${PORT}/api/fleet`);
+});

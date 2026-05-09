@@ -1,0 +1,212 @@
+// ═══════════════════════════════════════════════════════════
+// STRATOWATCH — Shared Types
+// Shared between frontend and backend
+// ═══════════════════════════════════════════════════════════
+
+export type ShipStatus =
+  | 'normal'
+  | 'rerouting'
+  | 'distressed'
+  | 'insufficient_fuel'
+  | 'stopped'
+  | 'arrived'
+  | 'stranded'
+  | 'out_of_fuel';
+
+export type CargoType =
+  | 'crude oil' | 'containers' | 'LNG' | 'bulk grain'
+  | 'automobiles' | 'bulk cement';
+
+export interface Position {
+  lat: number;
+  lng: number;
+}
+
+export interface Port {
+  id: string;
+  name: string;
+  position: [number, number]; // [lat, lng]
+}
+
+export interface RoutePoint {
+  lat: number;
+  lng: number;
+  waypointIndex?: number;
+}
+
+export interface Route {
+  shipId: string;
+  waypoints: RoutePoint[];
+  totalDistanceNm: number;
+  estimatedFuelCost: number;
+  canReachDestination: boolean;
+  computedAt: number;
+  avoidedZones: string[];
+  weatherPenaltyApplied: boolean;
+}
+
+export interface Ship {
+  shipId: string;
+  name: string;
+  position: [number, number]; // [lat, lng]
+  prevPosition?: [number, number];
+  speed: number;  // knots
+  heading: number; // degrees true north
+  destination: string; // port ID
+  fuel: number; // tons remaining
+  maxFuel: number;
+  cargo: string;
+  status: ShipStatus;
+  route?: Route;
+  routeIndex?: number;
+  inAdverseWeather: boolean;
+  lastUpdated: number;
+  eta?: number | null;
+  distanceToDestinationNm?: number;
+  fuelToDestination?: number;
+}
+
+export interface FleetConfig {
+  scenario: { name: string; description: string };
+  coordinateFormat: string;
+  units: { speed: string; fuel: string; heading: string };
+  boundingBox: { north: number; south: number; east: number; west: number };
+  navigableWater: [number, number][];
+  ports: Port[];
+  fleet: Array<{
+    shipId: string;
+    name: string;
+    position: [number, number];
+    speed: number;
+    heading: number;
+    destination: string;
+    fuel: number;
+    cargo: string;
+    status: string;
+  }>;
+}
+
+export interface RestrictedZone {
+  id: string;
+  name: string;
+  coordinates: [number, number][]; // polygon vertices [lat, lng]
+  createdAt: number;
+  createdBy: string;
+  active: boolean;
+  kind?: 'restricted' | 'weather';
+}
+
+export type WeatherCondition = 'clear' | 'moderate' | 'adverse';
+
+export interface WeatherCell {
+  lat: number;
+  lng: number;
+  windSpeedKnots: number;
+  waveHeightM: number;
+  condition: WeatherCondition;
+  fetchedAt: number;
+}
+
+export type AlertType =
+  | 'geofence_breach'
+  | 'proximity_warning'
+  | 'distress'
+  | 'insufficient_fuel'
+  | 'stranded'
+  | 'stopped'
+  | 'arrived'
+  | 'weather_adverse'
+  | 'predictive_fuel';
+
+export type AlertSeverity = 'info' | 'warning' | 'critical';
+
+export interface Alert {
+  id: string;
+  type: AlertType;
+  severity: AlertSeverity;
+  shipId?: string;
+  shipId2?: string;
+  zoneId?: string;
+  message: string;
+  aiAnalysis?: DistressAnalysis;
+  acknowledged: boolean;
+  acknowledgedBy?: string;
+  createdAt: number;
+  resolvedAt?: number;
+}
+
+export type DirectiveType = 'REROUTE' | 'WAYPOINT' | 'HOLD' | 'RESUME';
+
+export interface Directive {
+  id: string;
+  shipId: string;
+  type: DirectiveType;
+  newDestination?: string;
+  waypointPosition?: [number, number];
+  message?: string;
+  issuedBy: string;
+  issuedAt: number;
+  status: 'pending' | 'accepted' | 'escalated' | 'expired';
+}
+
+export interface DirectiveResponse {
+  id: string;
+  directiveId: string;
+  shipId: string;
+  action: 'ACCEPT' | 'ESCALATE_DISTRESS';
+  distressMessage?: string;
+  respondedAt: number;
+}
+
+export interface DistressAnalysis {
+  severity: 'low' | 'medium' | 'high' | 'critical';
+  issueType: string;
+  summary: string;
+  injuries: number;
+  casualties: number;
+  damageEstimate: string;
+  requestedHelp: string;
+  operationalImpact: string;
+  recommendedAction: string;
+  requiresImmediateAssistance: boolean;
+  confidence: number;
+}
+
+export interface FleetSnapshot {
+  id: string;
+  timestamp: number;
+  ships: Ship[];
+  alerts: Alert[];
+  zones: RestrictedZone[];
+  snapshotIndex: number;
+}
+
+export interface PlaybackEvent {
+  id: string;
+  timestamp: number;
+  type: string;
+  payload: Record<string, unknown>;
+}
+
+export type UserRole = 'command' | 'captain';
+
+export interface AIAdvisorRecommendation {
+  priority: number;
+  shipId?: string;
+  type: 'reroute' | 'assist' | 'zone_action' | 'monitor';
+  summary: string;
+  reasoning: string;
+  suggestedAction?: string;
+  urgency: 'immediate' | 'soon' | 'watch';
+}
+
+// Socket event payloads
+export interface FleetStatePayload {
+  ships: Ship[];
+  zones: RestrictedZone[];
+  alerts: Alert[];
+  directives: Directive[];
+  weather: WeatherCell[];
+  tick: number;
+  timestamp: number;
+}
