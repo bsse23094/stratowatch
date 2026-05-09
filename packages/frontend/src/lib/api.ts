@@ -1,9 +1,10 @@
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || '';
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'https://backend-4jbwlfqcf-ahmed-ayyans-projects.vercel.app';
 const BASE = `${BACKEND_URL}/api`;
 
 // Debug logging
 if (typeof window !== 'undefined') {
   console.log('[API] VITE_BACKEND_URL:', import.meta.env.VITE_BACKEND_URL);
+  console.log('[API] Final BACKEND_URL:', BACKEND_URL);
   console.log('[API] BASE:', BASE);
 }
 
