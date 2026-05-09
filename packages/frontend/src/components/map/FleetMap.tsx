@@ -36,7 +36,7 @@ export function FleetMap() {
       zoomControl={true}
       attributionControl={false}
     >
-      <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+      <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" />
 
       {/* Navigable water boundary */}
       {navWater.length > 0 && (

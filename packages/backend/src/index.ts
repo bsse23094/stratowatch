@@ -4,7 +4,10 @@
 // ═══════════════════════════════════════════════════════════
 
 import dotenv from 'dotenv';
-dotenv.config({ path: process.env.NODE_ENV === 'production' ? '/app/.env' : undefined });
+import path from 'path';
+
+dotenv.config({ path: process.env.NODE_ENV === 'production' ? '/app/.env' : path.resolve(process.cwd(), '../../.env') });
+dotenv.config();
 
 import express from 'express';
 import cors from 'cors';

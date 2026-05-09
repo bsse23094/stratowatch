@@ -6,13 +6,13 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export function Button({ variant = 'primary', size = 'md', className = '', children, ...props }: ButtonProps) {
-  const base = 'inline-flex items-center justify-center font-medium rounded transition-all focus:outline-none focus:ring-2 focus:ring-cyan-500/50 disabled:opacity-50';
-  const sizes = { sm: 'px-2 py-1 text-xs', md: 'px-3 py-1.5 text-sm' };
+  const base = 'inline-flex items-center justify-center gap-1.5 font-semibold rounded-md transition-all focus:outline-none focus:ring-2 focus:ring-cyan-400/40 disabled:opacity-50 disabled:cursor-not-allowed';
+  const sizes = { sm: 'px-2.5 py-1.5 text-xs', md: 'px-3.5 py-2 text-sm' };
   const variants = {
-    primary: 'bg-cyan-600 hover:bg-cyan-500 text-white',
-    danger: 'bg-red-600 hover:bg-red-500 text-white',
-    ghost: 'bg-transparent hover:bg-white/5 text-[#8892a4]',
-    outline: 'border border-[#1e3a5f] hover:border-cyan-500/50 text-[#8892a4] hover:text-cyan-400',
+    primary: 'bg-cyan-500/90 hover:bg-cyan-400 text-[#04111f] shadow-[0_0_24px_rgba(33,212,253,0.18)]',
+    danger: 'bg-red-500/90 hover:bg-red-400 text-white',
+    ghost: 'bg-transparent hover:bg-white/7 text-[#9badc4] hover:text-white',
+    outline: 'border border-[#2a4364] bg-[#071323]/60 hover:border-cyan-400/70 text-[#a8b8cc] hover:text-cyan-200',
   };
 
   return (

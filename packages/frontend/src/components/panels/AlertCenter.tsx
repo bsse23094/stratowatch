@@ -18,25 +18,25 @@ export function AlertCenter() {
     .slice(0, 20);
 
   return (
-    <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
+    <div className="space-y-2 max-h-[280px] overflow-y-auto pr-1">
       {sortedAlerts.length === 0 && (
-        <p className="text-xs text-[#8892a4] text-center py-4">No active alerts</p>
+        <p className="text-xs text-[#93a4ba] text-center py-5">No active alerts</p>
       )}
       {sortedAlerts.map(alert => (
-        <div key={alert.id} className={`p-2 rounded border text-xs ${
-          alert.severity === 'critical' ? 'border-red-500/30 bg-red-500/5' :
-          alert.severity === 'warning' ? 'border-amber-500/30 bg-amber-500/5' :
-          'border-[#1e3a5f] bg-[#0a1628]'
+        <div key={alert.id} className={`p-3 rounded-md border text-xs ${
+          alert.severity === 'critical' ? 'border-red-400/35 bg-red-500/8' :
+          alert.severity === 'warning' ? 'border-amber-400/35 bg-amber-500/8' :
+          'border-[#213753] bg-[#071323]'
         }`}>
           <div className="flex justify-between items-start gap-2">
             <div className="flex-1">
               <div className="flex items-center gap-1.5 mb-1">
                 <StatusBadge status={alert.severity} />
-                <span className="text-[#8892a4] font-mono">{formatTimeAgo(alert.createdAt)}</span>
+                <span className="text-[#93a4ba] font-mono">{formatTimeAgo(alert.createdAt)}</span>
               </div>
-              <p className="text-white/90 leading-tight">{alert.message}</p>
+              <p className="text-white/90 leading-snug">{alert.message}</p>
               {alert.aiAnalysis && (
-                <div className="mt-1 text-[#8892a4]">
+                <div className="mt-1.5 text-[#93a4ba] leading-snug">
                   AI: {alert.aiAnalysis.recommendedAction}
                 </div>
               )}

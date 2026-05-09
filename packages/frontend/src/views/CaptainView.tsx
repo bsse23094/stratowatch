@@ -5,16 +5,16 @@ import { Card } from '../components/ui/Card';
 
 export function CaptainView() {
   return (
-    <div className="flex flex-1 overflow-hidden">
+    <div className="flex flex-1 overflow-hidden bg-[#06101f]">
       <div className="flex-1 relative">
         <FleetMap />
       </div>
-      <div className="w-80 border-l border-[#1e3a5f] bg-[#050d1a] overflow-y-auto flex flex-col">
+      <aside className="w-[370px] border-l border-[#213753]/80 bg-[#050b15]/96 overflow-y-auto flex flex-col shadow-[-18px_0_55px_rgba(0,0,0,0.28)]">
         <CaptainPanel />
-        <div className="p-3">
-          <Card title="⚠ ALERTS"><AlertCenter /></Card>
+        <div className="p-3.5 pt-0">
+          <Card title="Ship Alerts"><AlertCenter /></Card>
         </div>
-      </div>
+      </aside>
     </div>
   );
 }

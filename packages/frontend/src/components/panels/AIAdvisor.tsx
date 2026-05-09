@@ -23,31 +23,31 @@ export function AIAdvisor() {
 
   return (
     <Card
-      title="🤖 AI ADVISOR"
+      title="AI Advisor"
       actions={
         <Button size="sm" variant="ghost" onClick={refresh} disabled={loading}>
-          <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
+          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
         </Button>
       }
     >
       {recs.length === 0 ? (
-        <div className="text-center py-4">
-          <Brain className="w-8 h-8 mx-auto text-[#1e3a5f] mb-2" />
-          <p className="text-xs text-[#8892a4]">Click refresh to get AI recommendations</p>
+        <div className="text-center py-5">
+          <Brain className="w-9 h-9 mx-auto text-cyan-300/35 mb-2" />
+          <p className="text-xs text-[#93a4ba]">Generate prioritized command recommendations.</p>
         </div>
       ) : (
         <div className="space-y-2">
           {recs.map((rec, i) => (
-            <div key={i} className="p-2 bg-[#0a1628] rounded border border-[#1e3a5f] text-xs">
+            <div key={i} className="p-3 bg-[#071323] rounded-md border border-[#213753] text-xs">
               <div className="flex items-center gap-2 mb-1">
                 <span className={`font-bold ${urgencyColor(rec.urgency)}`}>P{rec.priority}</span>
                 {rec.shipId && <span className="font-mono text-cyan-400">{rec.shipId}</span>}
-                <span className="text-[#8892a4] uppercase">{rec.type}</span>
+                <span className="text-[#93a4ba] uppercase tracking-[0.12em]">{rec.type}</span>
               </div>
               <p className="text-white/90">{rec.summary}</p>
-              <p className="text-[#8892a4] mt-1">{rec.reasoning}</p>
+              <p className="text-[#93a4ba] mt-1 leading-relaxed">{rec.reasoning}</p>
               {rec.suggestedAction && (
-                <p className="text-cyan-400/80 mt-1">→ {rec.suggestedAction}</p>
+                <p className="text-cyan-300/90 mt-1.5">{rec.suggestedAction}</p>
               )}
             </div>
           ))}
