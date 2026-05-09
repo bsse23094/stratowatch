@@ -1,4 +1,3 @@
-const BACKEND_URL = '';
 const BASE = '/api';
 
 async function request<T>(path: string, opts?: RequestInit): Promise<T> {

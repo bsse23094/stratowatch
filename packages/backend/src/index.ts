@@ -58,9 +58,13 @@ app.use(cors({
 }));
 app.use(express.json());
 
-// ── Serve Frontend Static Files ──
+// ── Serve Frontend Static Files (local dev only) ──
+import * as fs from 'fs';
 const frontendPath = path.join(process.cwd(), '../../packages/frontend/dist');
-app.use(express.static(frontendPath));
+const frontendExists = fs.existsSync(frontendPath);
+if (frontendExists) {
+  app.use(express.static(frontendPath));
+}
 
 // Attach io to request for routes to use
 app.use((req, _res, next) => {
@@ -83,10 +87,12 @@ app.use('/api', assistanceRoutes);
 app.use('/api', shipEventRoutes);
 app.use('/api', maydayRoutes);
 
-// ── SPA Fallback (serve index.html for all other routes) ──
-app.get('*', (_req, res) => {
-  res.sendFile(path.join(frontendPath, 'index.html'));
-});
+// ── SPA Fallback (local dev only, serve index.html for non-API routes) ──
+if (frontendExists) {
+  app.get('*', (_req, res) => {
+    res.sendFile(path.join(frontendPath, 'index.html'));
+  });
+}
 
 // Error handling
 app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -114,9 +120,13 @@ setupSocketHandlers(io);
 // ── Start simulator ──
 startSimulator(io);
 
-// ── Start server ──
-server.listen(PORT, '0.0.0.0', () => {
-  logger.ok(`Backend running on http://0.0.0.0:${PORT}`);
-  logger.info(`Health: http://localhost:${PORT}/api/health`);
-  logger.info(`Fleet:  http://localhost:${PORT}/api/fleet`);
-});
+// ── Start server (skip in Vercel serverless) ──
+if (process.env.VERCEL !== '1') {
+  server.listen(PORT, '0.0.0.0', () => {
+    logger.ok(`Backend running on http://0.0.0.0:${PORT}`);
+    logger.info(`Health: http://localhost:${PORT}/api/health`);
+    logger.info(`Fleet:  http://localhost:${PORT}/api/fleet`);
+  });
+}
+
+export default app;

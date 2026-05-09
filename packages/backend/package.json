@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "ts-node --prefer-ts-exts src/index.ts",
     "build": "cd ../../packages/frontend && npm run build && cd ../backend && tsc",
+    "build:backend": "tsc",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit"
   },
