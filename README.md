@@ -72,8 +72,8 @@ cd packages/frontend && npm install && npm run dev
 
 ## Live Deployment
 
-- Production frontend: https://frontend-rat3l7o1j-ahmed-ayyans-projects.vercel.app
-- Production backend: https://backend-l86kcchgy-ahmed-ayyans-projects.vercel.app
+- Production frontend: https://frontend-ebsjkso1f-ahmed-ayyans-projects.vercel.app
+- Production backend: https://backend-4jbwlfqcf-ahmed-ayyans-projects.vercel.app
 
 ## Supabase Setup
 
