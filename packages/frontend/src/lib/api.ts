@@ -1,6 +1,12 @@
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || '';
 const BASE = `${BACKEND_URL}/api`;
 
+// Debug logging
+if (typeof window !== 'undefined') {
+  console.log('[API] VITE_BACKEND_URL:', import.meta.env.VITE_BACKEND_URL);
+  console.log('[API] BASE:', BASE);
+}
+
 async function request<T>(path: string, opts?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     headers: { 'Content-Type': 'application/json' },
