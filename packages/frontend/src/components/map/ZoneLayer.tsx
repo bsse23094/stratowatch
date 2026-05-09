@@ -9,10 +9,11 @@ export function ZoneLayer({ zones }: { zones: RestrictedZone[] }) {
           key={zone.id}
           positions={zone.coordinates}
           pathOptions={{
-            color: zone.kind === 'weather' ? '#ffb020' : '#ff3d3d',
-            fillColor: zone.kind === 'weather' ? '#ffb020' : '#ff3d3d',
-            fillOpacity: 0.15,
-            weight: 2,
+            color: zone.kind === 'weather' ? '#ffb020' : '#c8324f',
+            fillColor: zone.kind === 'weather' ? '#ffb020' : '#b91c3c',
+            fillOpacity: zone.kind === 'weather' ? 0.11 : 0.12,
+            weight: 1.4,
+            opacity: zone.kind === 'weather' ? 0.7 : 0.62,
             dashArray: zone.kind === 'weather' ? '6,3' : undefined,
           }}
         >

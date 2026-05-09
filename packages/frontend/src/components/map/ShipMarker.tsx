@@ -5,12 +5,12 @@ import type { Ship } from '../../types';
 const STATUS_COLORS: Record<string, string> = {
   normal: '#00e676',
   rerouting: '#00e5ff',
-  distressed: '#ff3d3d',
+  distressed: '#d83a56',
   insufficient_fuel: '#ffb020',
   stopped: '#888',
   arrived: '#b388ff',
-  stranded: '#ff3d3d',
-  out_of_fuel: '#ff3d3d',
+  stranded: '#d83a56',
+  out_of_fuel: '#d83a56',
 };
 
 export function ShipMarker({ ship, interpolatedPosition }: {
@@ -22,14 +22,39 @@ export function ShipMarker({ ship, interpolatedPosition }: {
   const color = STATUS_COLORS[ship.status] || '#00e676';
 
   return (
+    <>
     <CircleMarker
       center={pos}
-      radius={6}
+      radius={14}
       pathOptions={{
         color,
         fillColor: color,
-        fillOpacity: 0.8,
-        weight: 2,
+        fillOpacity: ship.status === 'normal' ? 0.08 : 0.14,
+        opacity: 0.22,
+        weight: 1,
+      }}
+      interactive={false}
+    />
+    <CircleMarker
+      center={pos}
+      radius={9}
+      pathOptions={{
+        color,
+        fillColor: color,
+        fillOpacity: 0.12,
+        opacity: 0.35,
+        weight: 1,
+      }}
+      interactive={false}
+    />
+    <CircleMarker
+      center={pos}
+      radius={5.5}
+      pathOptions={{
+        color,
+        fillColor: color,
+        fillOpacity: 0.9,
+        weight: 1.5,
       }}
       eventHandlers={{
         click: () => setSelectedShipId(ship.shipId),
@@ -43,5 +68,6 @@ export function ShipMarker({ ship, interpolatedPosition }: {
         </div>
       </Tooltip>
     </CircleMarker>
+    </>
   );
 }

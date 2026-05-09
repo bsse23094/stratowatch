@@ -1,4 +1,4 @@
-import { MapContainer, TileLayer, Polygon } from 'react-leaflet';
+import { MapContainer, TileLayer, Polygon, ZoomControl } from 'react-leaflet';
 import { useApp } from '../../contexts/SocketContext';
 import { useInterpolation } from '../../hooks/useInterpolation';
 import { ShipMarker } from './ShipMarker';
@@ -33,9 +33,10 @@ export function FleetMap() {
       center={center}
       zoom={7}
       className="w-full h-full"
-      zoomControl={true}
+      zoomControl={false}
       attributionControl={false}
     >
+      <ZoomControl position="bottomright" />
       <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" />
 
       {/* Navigable water boundary */}
@@ -45,9 +46,9 @@ export function FleetMap() {
           pathOptions={{
             color: '#00e5ff',
             weight: 1,
-            opacity: 0.3,
-            fillOpacity: 0.03,
-            dashArray: '8,4',
+            opacity: 0.16,
+            fillOpacity: 0.025,
+            dashArray: '4,10',
           }}
         />
       )}

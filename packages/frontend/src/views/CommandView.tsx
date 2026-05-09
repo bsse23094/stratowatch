@@ -8,32 +8,34 @@ import { PlaybackBar } from '../components/panels/PlaybackBar';
 import { Card } from '../components/ui/Card';
 import { useApp } from '../contexts/SocketContext';
 import { Activity, AlertTriangle, CloudSun, Ship, Waves } from 'lucide-react';
+import { useState } from 'react';
 
-function StatTile({ label, value, tone = 'neutral', icon: Icon }: {
+function StatItem({ label, value, tone = 'neutral', icon: Icon }: {
   label: string;
   value: string | number;
   tone?: 'neutral' | 'good' | 'warn' | 'danger';
   icon: typeof Ship;
 }) {
   const tones = {
-    neutral: 'border-[#263d5b] bg-[#081527]/90 text-cyan-200',
-    good: 'border-green-400/25 bg-green-400/10 text-green-300',
-    warn: 'border-amber-400/25 bg-amber-400/10 text-amber-300',
-    danger: 'border-red-400/25 bg-red-400/10 text-red-300',
+    neutral: 'text-cyan-200',
+    good: 'text-green-300',
+    warn: 'text-amber-300',
+    danger: 'text-[#ff6f86]',
   };
   return (
-    <div className={`min-w-[132px] rounded-lg border px-3 py-2 shadow-[0_14px_35px_rgba(0,0,0,0.22)] backdrop-blur ${tones[tone]}`}>
-      <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.16em] opacity-80">
+    <div className={`min-w-[110px] px-4 py-2.5 ${tones[tone]}`}>
+      <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.16em] text-[#9badc4]">
         <Icon size={13} />
         {label}
       </div>
-      <div className="mt-1 text-xl font-black tracking-normal text-white">{value}</div>
+      <div className="mt-1 font-mono text-lg font-black tracking-normal text-white tabular-nums">{value}</div>
     </div>
   );
 }
 
 export function CommandView() {
   const { ships, alerts, zones, weather, tick } = useApp();
+  const [sidebarTab, setSidebarTab] = useState<'advisor' | 'demo'>('advisor');
   const activeAlerts = alerts.filter(a => !a.acknowledged && !a.resolvedAt);
   const criticalAlerts = activeAlerts.filter(a => a.severity === 'critical').length;
   const adverseCells = weather.filter(w => w.condition === 'adverse').length;
@@ -43,25 +45,40 @@ export function CommandView() {
       <div className="flex flex-1 overflow-hidden">
         <div className="flex-1 relative">
           <FleetMap />
-          <div className="pointer-events-none absolute left-5 top-5 right-5 z-[500] flex flex-wrap items-start justify-between gap-3">
-            <div>
+          <div className="pointer-events-none absolute left-6 top-6 right-6 z-[500] flex flex-wrap items-start justify-between gap-4">
+            <div className="rounded-lg border border-white/[0.07] bg-[#071323]/62 px-4 py-3 shadow-[0_18px_60px_rgba(0,0,0,0.25)] backdrop-blur-xl">
               <div className="text-[11px] font-semibold uppercase tracking-[0.28em] text-cyan-200/80">Strait of Hormuz live operations</div>
               <h1 className="mt-1 text-2xl font-black tracking-normal text-white drop-shadow">Fleet Command Surface</h1>
             </div>
-            <div className="flex flex-wrap justify-end gap-2">
-              <StatTile icon={Ship} label="Vessels" value={ships.length} tone="neutral" />
-              <StatTile icon={AlertTriangle} label="Alerts" value={activeAlerts.length} tone={criticalAlerts ? 'danger' : activeAlerts.length ? 'warn' : 'good'} />
-              <StatTile icon={Waves} label="Zones" value={zones.filter(z => z.active).length} tone="neutral" />
-              <StatTile icon={CloudSun} label="Weather" value={adverseCells ? `${adverseCells} ADV` : 'Clear'} tone={adverseCells ? 'warn' : 'good'} />
-              <StatTile icon={Activity} label="Tick" value={tick} tone="neutral" />
+            <div className="flex divide-x divide-white/[0.08] overflow-hidden rounded-full border border-white/[0.08] bg-[#071323]/68 shadow-[0_18px_60px_rgba(0,0,0,0.25)] backdrop-blur-xl">
+              <StatItem icon={Ship} label="Vessels" value={ships.length} tone="neutral" />
+              <StatItem icon={AlertTriangle} label="Alerts" value={activeAlerts.length} tone={criticalAlerts ? 'danger' : activeAlerts.length ? 'warn' : 'good'} />
+              <StatItem icon={Waves} label="Zones" value={zones.filter(z => z.active).length} tone="neutral" />
+              <StatItem icon={CloudSun} label="Weather" value={adverseCells ? `${adverseCells} ADV` : 'Clear'} tone={adverseCells ? 'warn' : 'good'} />
+              <StatItem icon={Activity} label="Tick" value={tick} tone="neutral" />
             </div>
           </div>
         </div>
-        <aside className="w-[390px] border-l border-[#213753]/80 bg-[#050b15]/96 overflow-y-auto flex flex-col gap-3.5 p-3.5 shadow-[-18px_0_55px_rgba(0,0,0,0.28)]">
+        <aside className="w-[390px] border-l border-white/[0.07] bg-[#050b15]/74 overflow-y-auto flex flex-col gap-3.5 p-3.5 shadow-[-18px_0_65px_rgba(0,0,0,0.30)] backdrop-blur-xl">
           <Card title="Alert Center"><AlertCenter /></Card>
           <Card title="Fleet Manifest"><FleetTable /></Card>
-          <AIAdvisor />
-          <DemoControls />
+          <div className="rounded-lg border border-white/[0.08] bg-[#081423]/58 p-1 backdrop-blur-xl">
+            <div className="grid grid-cols-2 gap-1">
+              <button
+                className={`rounded-md px-3 py-2 text-xs font-semibold uppercase tracking-[0.14em] transition ${sidebarTab === 'advisor' ? 'bg-cyan-300/12 text-cyan-100 shadow-[0_0_24px_rgba(33,212,253,0.08)]' : 'text-[#8fa1b8] hover:text-white'}`}
+                onClick={() => setSidebarTab('advisor')}
+              >
+                AI Advisor
+              </button>
+              <button
+                className={`rounded-md px-3 py-2 text-xs font-semibold uppercase tracking-[0.14em] transition ${sidebarTab === 'demo' ? 'bg-cyan-300/12 text-cyan-100 shadow-[0_0_24px_rgba(33,212,253,0.08)]' : 'text-[#8fa1b8] hover:text-white'}`}
+                onClick={() => setSidebarTab('demo')}
+              >
+                Demo
+              </button>
+            </div>
+          </div>
+          {sidebarTab === 'advisor' ? <AIAdvisor /> : <DemoControls />}
         </aside>
       </div>
       <PlaybackBar />

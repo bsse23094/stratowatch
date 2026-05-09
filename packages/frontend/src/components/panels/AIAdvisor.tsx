@@ -19,7 +19,7 @@ export function AIAdvisor() {
   };
 
   const urgencyColor = (u: string) =>
-    u === 'immediate' ? 'text-red-400' : u === 'soon' ? 'text-amber-400' : 'text-[#8892a4]';
+    u === 'immediate' ? 'text-[#ff6f86]' : u === 'soon' ? 'text-amber-400' : 'text-[#8892a4]';
 
   return (
     <Card
@@ -38,7 +38,7 @@ export function AIAdvisor() {
       ) : (
         <div className="space-y-2">
           {recs.map((rec, i) => (
-            <div key={i} className="p-3 bg-[#071323] rounded-md border border-[#213753] text-xs">
+            <div key={i} className="p-3 bg-white/[0.035] rounded-md border border-white/[0.07] text-xs">
               <div className="flex items-center gap-2 mb-1">
                 <span className={`font-bold ${urgencyColor(rec.urgency)}`}>P{rec.priority}</span>
                 {rec.shipId && <span className="font-mono text-cyan-400">{rec.shipId}</span>}

@@ -31,8 +31,8 @@ export function FleetTable() {
               </td>
               <td className="py-2 px-1"><StatusBadge status={ship.status} /></td>
               <td className="py-2 px-1 w-24"><FuelGauge fuel={ship.fuel} max={ship.maxFuel} /></td>
-              <td className="py-2 px-2 text-right font-mono text-[#93a4ba]">{ship.speed}kt</td>
-              <td className="py-2 px-2 text-right font-mono text-[#93a4ba]">{formatETA(ship.eta)}</td>
+              <td className="py-2 px-2 text-right font-mono text-[#93a4ba] tabular-nums">{ship.speed}kt</td>
+              <td className="py-2 px-2 text-right font-mono text-[#93a4ba] tabular-nums">{formatETA(ship.eta)}</td>
             </tr>
           ))}
         </tbody>

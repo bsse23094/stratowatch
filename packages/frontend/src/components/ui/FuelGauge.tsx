@@ -7,7 +7,7 @@ export function FuelGauge({ fuel, max }: { fuel: number; max: number }) {
       <div className="flex-1 h-2 bg-[#223753] rounded-full overflow-hidden">
         <div className={`h-full ${color} rounded-full transition-all duration-500`} style={{ width: `${pct}%` }} />
       </div>
-      <span className="text-xs font-mono text-[#93a4ba] w-12 text-right">{pct.toFixed(0)}%</span>
+      <span className="text-xs font-mono text-[#93a4ba] w-12 text-right tabular-nums">{pct.toFixed(0)}%</span>
     </div>
   );
 }

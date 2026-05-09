@@ -10,9 +10,9 @@ export function RouteLayer({ ship }: { ship: Ship }) {
       positions={positions}
       pathOptions={{
         color: '#00e5ff',
-        weight: 1.5,
-        opacity: 0.5,
-        dashArray: '6,4',
+        weight: 1.2,
+        opacity: 0.18,
+        dashArray: '5,8',
       }}
     />
   );

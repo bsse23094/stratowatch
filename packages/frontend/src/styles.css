@@ -34,8 +34,24 @@ body {
 
 /* Dark Leaflet tiles */
 .leaflet-container { background: #06101f !important; font-family: var(--font-sans); }
-.leaflet-control-zoom { border: 1px solid rgba(79, 112, 156, 0.5) !important; border-radius: 8px !important; overflow: hidden; }
-.leaflet-control-zoom a { background: rgba(8, 21, 39, 0.92) !important; color: var(--color-cyan) !important; border-color: rgba(79, 112, 156, 0.35) !important; }
+.leaflet-bottom.leaflet-right { right: 18px !important; bottom: 56px !important; }
+.leaflet-control-zoom {
+  border: 1px solid rgba(255,255,255,0.08) !important;
+  border-radius: 999px !important;
+  overflow: hidden;
+  background: rgba(7, 19, 35, 0.64) !important;
+  box-shadow: 0 18px 55px rgba(0,0,0,.32) !important;
+  backdrop-filter: blur(18px);
+}
+.leaflet-control-zoom a {
+  width: 34px !important;
+  height: 34px !important;
+  line-height: 32px !important;
+  background: transparent !important;
+  color: var(--color-cyan) !important;
+  border-color: rgba(255,255,255,0.08) !important;
+}
+.leaflet-control-zoom a:hover { background: rgba(33, 212, 253, 0.12) !important; }
 .leaflet-tooltip {
   background: rgba(7, 17, 31, 0.94) !important;
   color: #e8eef7 !important;
@@ -46,7 +62,8 @@ body {
 
 /* Geoman toolbar fix */
 .leaflet-pm-toolbar a {
-  background-color: rgba(8, 21, 39, 0.94) !important;
-  border-color: rgba(79, 112, 156, 0.45) !important;
+  background-color: rgba(7, 19, 35, 0.68) !important;
+  border-color: rgba(255,255,255,0.08) !important;
+  backdrop-filter: blur(18px);
 }
 .leaflet-pm-toolbar .leaflet-pm-icon-polygon { filter: invert(1) brightness(2); }

@@ -17,6 +17,13 @@ export function AlertCenter() {
     })
     .slice(0, 20);
 
+  const titleForAlert = (alert: typeof sortedAlerts[number]) => {
+    if (alert.shipId && alert.shipId2) return `${alert.shipId} / ${alert.shipId2}`;
+    if (alert.shipId) return alert.shipId;
+    if (alert.zoneId) return alert.zoneId;
+    return alert.type.replace(/_/g, ' ');
+  };
+
   return (
     <div className="space-y-2 max-h-[280px] overflow-y-auto pr-1">
       {sortedAlerts.length === 0 && (
@@ -24,19 +31,20 @@ export function AlertCenter() {
       )}
       {sortedAlerts.map(alert => (
         <div key={alert.id} className={`p-3 rounded-md border text-xs ${
-          alert.severity === 'critical' ? 'border-red-400/35 bg-red-500/8' :
+          alert.severity === 'critical' ? 'border-[#d83a56]/25 bg-[#b91c3c]/10 shadow-[0_0_22px_rgba(216,58,86,0.09)]' :
           alert.severity === 'warning' ? 'border-amber-400/35 bg-amber-500/8' :
-          'border-[#213753] bg-[#071323]'
+          'border-white/[0.07] bg-white/[0.03]'
         }`}>
           <div className="flex justify-between items-start gap-2">
             <div className="flex-1">
-              <div className="flex items-center gap-1.5 mb-1">
+              <div className="flex items-center gap-1.5 mb-1.5">
                 <StatusBadge status={alert.severity} />
                 <span className="text-[#93a4ba] font-mono">{formatTimeAgo(alert.createdAt)}</span>
               </div>
-              <p className="text-white/90 leading-snug">{alert.message}</p>
+              <div className="mb-1 font-semibold text-white">{titleForAlert(alert).toUpperCase()}</div>
+              <p className="text-[#b8c5d6] leading-relaxed font-normal">{alert.message}</p>
               {alert.aiAnalysis && (
-                <div className="mt-1.5 text-[#93a4ba] leading-snug">
+                <div className="mt-2 text-[#93a4ba] leading-relaxed">
                   AI: {alert.aiAnalysis.recommendedAction}
                 </div>
               )}
