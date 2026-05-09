@@ -1,4 +1,5 @@
-const BASE = '/api';
+const BACKEND = import.meta.env.VITE_BACKEND_URL || '';
+const BASE = `${BACKEND}/api`;
 
 async function request<T>(path: string, opts?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
