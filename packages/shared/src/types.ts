@@ -111,6 +111,7 @@ export type AlertType =
   | 'geofence_breach'
   | 'proximity_warning'
   | 'distress'
+  | 'mayday'
   | 'insufficient_fuel'
   | 'stranded'
   | 'stopped'
@@ -207,6 +208,78 @@ export interface FleetStatePayload {
   alerts: Alert[];
   directives: Directive[];
   weather: WeatherCell[];
+  maydays: MaydayIncident[];
+  rescueDirectives: RescueDirective[];
   tick: number;
   timestamp: number;
+}
+
+export type MaydayEmergencyType =
+  | 'fire'
+  | 'engine_failure'
+  | 'medical'
+  | 'fuel_leak'
+  | 'security'
+  | 'collision'
+  | 'flooding'
+  | 'other';
+
+export type MaydayStatus =
+  | 'active'
+  | 'rescue_pending'
+  | 'rescue_approved'
+  | 'en_route'
+  | 'arrived'
+  | 'resolved'
+  | 'cancelled';
+
+export interface RescueCandidate {
+  shipId: string;
+  name: string;
+  distanceKm: number;
+  etaMinutes: number;
+  estimatedFuelCost: number;
+  canAssist: boolean;
+  route: [number, number][];
+  riskLevel: 'low' | 'medium' | 'high';
+  reason: string;
+  score: number;
+}
+
+export interface RescuePlan {
+  id: string;
+  maydayId: string;
+  distressedShipId: string;
+  candidates: RescueCandidate[];
+  selectedCandidateId?: string;
+  status: 'draft' | 'approved' | 'declined' | 'in_progress' | 'arrived';
+  generatedAt: number;
+  aiRecommendation?: {
+    recommendedShipId: string;
+    reasoning: string;
+    riskNotes: string;
+  };
+}
+
+export interface MaydayIncident {
+  id: string;
+  distressedShipId: string;
+  status: MaydayStatus;
+  emergencyType: MaydayEmergencyType;
+  captainMessage: string;
+  aiAnalysis: DistressAnalysis;
+  rescuePlan?: RescuePlan;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface RescueDirective {
+  id: string;
+  maydayId: string;
+  rescueShipId: string;
+  distressedShipId: string;
+  status: 'pending' | 'accepted' | 'declined' | 'completed';
+  message: string;
+  createdAt: number;
+  respondedAt?: number;
 }

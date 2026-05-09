@@ -13,58 +13,64 @@ const STATUS_COLORS: Record<string, string> = {
   out_of_fuel: '#d83a56',
 };
 
-export function ShipMarker({ ship, interpolatedPosition }: {
+export function ShipMarker({ ship, interpolatedPosition, selected = false }: {
   ship: Ship;
   interpolatedPosition?: [number, number];
+  selected?: boolean;
 }) {
   const { setSelectedShipId } = useApp();
   const pos = interpolatedPosition || ship.position;
   const color = STATUS_COLORS[ship.status] || '#00e676';
+  const isCritical = ['distressed', 'stranded', 'out_of_fuel'].includes(ship.status);
 
   return (
     <>
+    {(isCritical || selected) && (
+      <CircleMarker
+        center={pos}
+        radius={selected ? 15 : 13}
+        pathOptions={{
+          color,
+          fillColor: color,
+          fillOpacity: isCritical ? 0.11 : 0.07,
+          opacity: selected ? 0.48 : 0.22,
+          weight: selected ? 1.4 : 1,
+        }}
+        interactive={false}
+      />
+    )}
     <CircleMarker
       center={pos}
-      radius={14}
+      radius={selected ? 9 : 7}
       pathOptions={{
         color,
         fillColor: color,
-        fillOpacity: ship.status === 'normal' ? 0.08 : 0.14,
-        opacity: 0.22,
+        fillOpacity: selected ? 0.16 : isCritical ? 0.14 : 0.08,
+        opacity: selected ? 0.62 : isCritical ? 0.36 : 0.22,
         weight: 1,
       }}
       interactive={false}
     />
     <CircleMarker
       center={pos}
-      radius={9}
-      pathOptions={{
-        color,
-        fillColor: color,
-        fillOpacity: 0.12,
-        opacity: 0.35,
-        weight: 1,
-      }}
-      interactive={false}
-    />
-    <CircleMarker
-      center={pos}
-      radius={5.5}
+      radius={selected ? 6.5 : 5}
       pathOptions={{
         color,
         fillColor: color,
         fillOpacity: 0.9,
-        weight: 1.5,
+        opacity: 0.95,
+        weight: selected ? 2 : 1.4,
       }}
       eventHandlers={{
         click: () => setSelectedShipId(ship.shipId),
       }}
     >
-      <Tooltip direction="top" offset={[0, -10]} permanent={false}>
-        <div className="text-xs font-mono">
-          <div className="font-bold">{ship.shipId} {ship.name}</div>
-          <div>{ship.speed}kt · {ship.heading.toFixed(0)}° · {ship.status}</div>
-          <div>Fuel: {ship.fuel.toFixed(0)}t / {ship.maxFuel}t</div>
+      <Tooltip direction="right" offset={[12, 0]} permanent={selected} className="ship-map-tooltip">
+        <div className="ship-tooltip-card">
+          <div className="ship-tooltip-title">{ship.shipId} {ship.name}</div>
+          <div className="ship-tooltip-status">{ship.status.replace(/_/g, ' ')}</div>
+          <div className="ship-tooltip-meta">{ship.speed} kt <span /> {ship.heading.toFixed(0)}deg</div>
+          <div className="ship-tooltip-meta">Fuel {((ship.fuel / ship.maxFuel) * 100).toFixed(0)}% <span /> Dest: {ship.destination}</div>
         </div>
       </Tooltip>
     </CircleMarker>

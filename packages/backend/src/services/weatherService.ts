@@ -1,32 +1,39 @@
 // ═══════════════════════════════════════════════════════════
 // STRATOWATCH Backend — Weather Service
-// Open-Meteo marine API integration with caching
+// Dynamic Open-Meteo forecast integration with operational reports
 // ═══════════════════════════════════════════════════════════
 
-import { WeatherCell, WeatherCondition } from '../types';
+import { fetchWeatherApi } from 'openmeteo';
+import { WeatherCell, WeatherCondition, WeatherReport } from '../types';
 import { haversineKm } from '../lib/haversine';
 import { logger } from '../lib/logger';
 
-const CACHE_DURATION_MS = 5 * 60 * 1000; // 5 minutes
-const ADVERSE_WIND_KNOTS = 20;
-const ADVERSE_WAVE_M = 2.5;
+const CACHE_DURATION_MS = 5 * 60 * 1000;
+const ADVERSE_WIND_KNOTS = 24;
+const ADVERSE_GUST_KNOTS = 32;
+const ADVERSE_PRECIP_PROB = 65;
+const MODERATE_WIND_KNOTS = 16;
+const MODERATE_GUST_KNOTS = 24;
+const MODERATE_PRECIP_PROB = 35;
+const OPEN_METEO_URL = process.env.OPEN_METEO_URL || 'https://api.open-meteo.com/v1/forecast';
 
-// Sample grid points across the bounding box
 const SAMPLE_POINTS: [number, number][] = [
-  [28.5, 49.5],  // NW Persian Gulf
-  [26.5, 50.5],  // Central Persian Gulf
-  [25.5, 52.0],  // Qatar/UAE
-  [26.0, 54.0],  // Dubai area
-  [26.5, 56.1],  // Strait of Hormuz
-  [25.5, 57.5],  // Gulf of Oman W
-  [25.0, 58.5],  // Gulf of Oman center
-  [24.0, 58.5],  // Gulf of Oman E
-  [23.5, 59.0],  // SE Oman
+  [28.5, 49.5],
+  [26.5, 50.5],
+  [25.5, 52.0],
+  [26.0, 54.0],
+  [26.5, 56.1],
+  [25.5, 57.5],
+  [25.0, 58.5],
+  [24.0, 58.5],
+  [23.5, 59.0],
 ];
 
 let cachedWeather: WeatherCell[] = [];
+let cachedReport: WeatherReport | null = null;
 let lastFetchTime = 0;
 let demoAdverseZone: { lat: number; lng: number; radius: number } | null = null;
+let lastWeatherError: string | null = null;
 
 export function setDemoWeatherZone(center: { lat: number; lng: number; radius: number } | null): void {
   demoAdverseZone = center;
@@ -36,106 +43,237 @@ export function getDemoWeatherZone() {
   return demoAdverseZone;
 }
 
-function classifyCondition(windKnots: number, waveM: number): WeatherCondition {
-  if (windKnots > ADVERSE_WIND_KNOTS || waveM > ADVERSE_WAVE_M) return 'adverse';
-  if (windKnots > 15 || waveM > 1.5) return 'moderate';
+function kmhToKnots(kmh: number): number {
+  return kmh * 0.539957;
+}
+
+function estimateWaveHeightM(windKnots: number, gustKnots: number): number {
+  const forcing = Math.max(windKnots, gustKnots * 0.78);
+  return Math.max(0.2, Math.min(5.5, forcing / 12));
+}
+
+function riskScore(windKnots: number, gustKnots: number, precipProbability: number, precipitationMm: number, cloudCover: number): number {
+  const windScore = Math.min(45, (windKnots / ADVERSE_WIND_KNOTS) * 35);
+  const gustScore = Math.min(25, (gustKnots / ADVERSE_GUST_KNOTS) * 20);
+  const precipScore = Math.min(20, (precipProbability / 100) * 16 + Math.min(4, precipitationMm * 2));
+  const cloudScore = Math.min(10, (cloudCover / 100) * 8);
+  return Math.round(Math.min(100, windScore + gustScore + precipScore + cloudScore));
+}
+
+function classifyCondition(windKnots: number, gustKnots: number, precipProbability: number, precipitationMm: number): WeatherCondition {
+  if (
+    windKnots >= ADVERSE_WIND_KNOTS ||
+    gustKnots >= ADVERSE_GUST_KNOTS ||
+    precipProbability >= ADVERSE_PRECIP_PROB ||
+    precipitationMm >= 4
+  ) return 'adverse';
+
+  if (
+    windKnots >= MODERATE_WIND_KNOTS ||
+    gustKnots >= MODERATE_GUST_KNOTS ||
+    precipProbability >= MODERATE_PRECIP_PROB ||
+    precipitationMm > 0.5
+  ) return 'moderate';
+
   return 'clear';
 }
 
-export async function fetchWeather(): Promise<WeatherCell[]> {
+function summarizeCell(cell: WeatherCell): string {
+  const parts = [
+    `${cell.windSpeedKnots.toFixed(0)} kt wind`,
+    `${(cell.windGustKnots || cell.windSpeedKnots).toFixed(0)} kt gusts`,
+    `${cell.waveHeightM.toFixed(1)} m estimated seas`,
+  ];
+  if (cell.precipitationProbability !== undefined) parts.push(`${cell.precipitationProbability.toFixed(0)}% precip risk`);
+  if (cell.temperatureC !== undefined) parts.push(`${cell.temperatureC.toFixed(0)} C`);
+  return parts.join(', ');
+}
+
+function fallbackCells(now: number, source: WeatherReport['source']): WeatherCell[] {
+  return SAMPLE_POINTS.map(([lat, lng]) => {
+    const windSpeedKnots = 10;
+    const windGustKnots = 14;
+    const precipitationProbability = 5;
+    const precipitationMm = 0;
+    const cloudCover = 15;
+    const cell: WeatherCell = {
+      lat,
+      lng,
+      windSpeedKnots,
+      windGustKnots,
+      waveHeightM: estimateWaveHeightM(windSpeedKnots, windGustKnots),
+      temperatureC: 30,
+      precipitationMm,
+      precipitationProbability,
+      cloudCover,
+      condition: 'clear',
+      riskScore: riskScore(windSpeedKnots, windGustKnots, precipitationProbability, precipitationMm, cloudCover),
+      fetchedAt: now,
+    };
+    cell.summary = summarizeCell(cell);
+    return cell;
+  });
+}
+
+function buildReport(cells: WeatherCell[], source: WeatherReport['source'], generatedAt = Date.now()): WeatherReport {
+  const adverseCells = cells.filter(c => c.condition === 'adverse').length;
+  const moderateCells = cells.filter(c => c.condition === 'moderate').length;
+  const maxWindKnots = Math.max(...cells.map(c => c.windSpeedKnots), 0);
+  const maxGustKnots = Math.max(...cells.map(c => c.windGustKnots || c.windSpeedKnots), 0);
+  const maxWaveHeightM = Math.max(...cells.map(c => c.waveHeightM), 0);
+  const maxPrecipitationProbability = Math.max(...cells.map(c => c.precipitationProbability || 0), 0);
+  const summary = adverseCells > 0
+    ? `${adverseCells} adverse weather cell(s): max ${maxWindKnots.toFixed(0)} kt wind, ${maxGustKnots.toFixed(0)} kt gusts, ${maxPrecipitationProbability.toFixed(0)}% precipitation risk.`
+    : moderateCells > 0
+      ? `${moderateCells} moderate weather cell(s): max ${maxWindKnots.toFixed(0)} kt wind and ${maxPrecipitationProbability.toFixed(0)}% precipitation risk.`
+      : `Weather nominal across sampled operating area: max ${maxWindKnots.toFixed(0)} kt wind.`;
+
+  return {
+    generatedAt,
+    source,
+    summary,
+    adverseCells,
+    moderateCells,
+    maxWindKnots,
+    maxGustKnots,
+    maxWaveHeightM,
+    maxPrecipitationProbability,
+    cells,
+  };
+}
+
+function applyDemoWeather(cells: WeatherCell[]): WeatherCell[] {
+  if (!demoAdverseZone) return cells;
+  return cells.map(cell => {
+    const dist = haversineKm(cell.lat, cell.lng, demoAdverseZone!.lat, demoAdverseZone!.lng);
+    if (dist > demoAdverseZone!.radius) return cell;
+    const demoCell: WeatherCell = {
+      ...cell,
+      windSpeedKnots: Math.max(cell.windSpeedKnots, 35),
+      windGustKnots: Math.max(cell.windGustKnots || 0, 45),
+      waveHeightM: Math.max(cell.waveHeightM, 4.0),
+      precipitationProbability: Math.max(cell.precipitationProbability || 0, 80),
+      cloudCover: Math.max(cell.cloudCover || 0, 92),
+      condition: 'adverse',
+      riskScore: 95,
+      fetchedAt: Date.now(),
+    };
+    demoCell.summary = summarizeCell(demoCell);
+    return demoCell;
+  });
+}
+
+async function fetchOpenMeteoCells(points: [number, number][], now: number): Promise<WeatherCell[]> {
+  const params = {
+    latitude: points.map(point => point[0]),
+    longitude: points.map(point => point[1]),
+    daily: ['precipitation_hours', 'wind_gusts_10m_max', 'wind_speed_10m_max'],
+    hourly: ['temperature_2m', 'cloud_cover', 'cloud_cover_low', 'wind_speed_10m', 'precipitation', 'precipitation_probability'],
+    current: ['temperature_2m', 'precipitation'],
+    wind_speed_unit: 'kmh',
+    timezone: 'GMT',
+    forecast_days: 2,
+  };
+
+  const responses = await fetchWeatherApi(OPEN_METEO_URL, params, 2, 0.2, 2, {
+    signal: AbortSignal.timeout(Number(process.env.WEATHER_TIMEOUT_MS || 10000)),
+  });
+
+  return responses.map((response, index) => {
+    const current = response.current();
+    const hourly = response.hourly();
+    const daily = response.daily();
+    const temperatureC = current?.variables(0)?.value() ?? hourly?.variables(0)?.valuesArray()?.[0] ?? 30;
+    const currentPrecipitation = current?.variables(1)?.value() ?? 0;
+    const cloudCover = hourly?.variables(1)?.valuesArray()?.[0] ?? 20;
+    const windKmh = hourly?.variables(3)?.valuesArray()?.[0] ?? daily?.variables(2)?.valuesArray()?.[0] ?? 18;
+    const hourlyPrecipitation = hourly?.variables(4)?.valuesArray()?.[0] ?? currentPrecipitation;
+    const precipitationProbability = hourly?.variables(5)?.valuesArray()?.[0] ?? 0;
+    const gustKmh = daily?.variables(1)?.valuesArray()?.[0] ?? windKmh * 1.4;
+    const maxWindKmh = daily?.variables(2)?.valuesArray()?.[0] ?? windKmh;
+    const windSpeedKnots = kmhToKnots(Math.max(windKmh, maxWindKmh * 0.72));
+    const windGustKnots = kmhToKnots(gustKmh);
+    const precipitationMm = Math.max(currentPrecipitation, hourlyPrecipitation);
+    const waveHeightM = estimateWaveHeightM(windSpeedKnots, windGustKnots);
+    const condition = classifyCondition(windSpeedKnots, windGustKnots, precipitationProbability, precipitationMm);
+
+    const cell: WeatherCell = {
+      lat: response.latitude() || points[index]?.[0] || 0,
+      lng: response.longitude() || points[index]?.[1] || 0,
+      windSpeedKnots,
+      windGustKnots,
+      waveHeightM,
+      temperatureC,
+      precipitationMm,
+      precipitationProbability,
+      cloudCover,
+      condition,
+      riskScore: riskScore(windSpeedKnots, windGustKnots, precipitationProbability, precipitationMm, cloudCover),
+      fetchedAt: now,
+    };
+    cell.summary = summarizeCell(cell);
+    return cell;
+  });
+}
+
+export async function fetchWeather(force = false): Promise<WeatherCell[]> {
   const now = Date.now();
-  if (cachedWeather.length > 0 && now - lastFetchTime < CACHE_DURATION_MS) {
-    return cachedWeather;
+  if (!force && cachedWeather.length > 0 && now - lastFetchTime < CACHE_DURATION_MS) {
+    return getCachedWeather();
   }
 
   const weatherEnabled = process.env.WEATHER_ENABLED !== 'false';
   if (!weatherEnabled) {
-    cachedWeather = SAMPLE_POINTS.map(([lat, lng]) => ({
-      lat, lng,
-      windSpeedKnots: 10,
-      waveHeightM: 1.0,
-      condition: 'clear' as WeatherCondition,
-      fetchedAt: now,
-    }));
+    cachedWeather = fallbackCells(now, 'disabled');
+    cachedReport = buildReport(cachedWeather, 'disabled', now);
     lastFetchTime = now;
-    return cachedWeather;
+    return getCachedWeather();
   }
 
   try {
-    const lats = SAMPLE_POINTS.map(p => p[0]).join(',');
-    const lngs = SAMPLE_POINTS.map(p => p[1]).join(',');
-    const url = `https://marine-api.open-meteo.com/v1/marine?latitude=${lats}&longitude=${lngs}&current=wave_height,wind_wave_height&hourly=wave_height&timezone=auto`;
-
-    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
-    if (!res.ok) throw new Error(`Weather API ${res.status}`);
-
-    const data = await res.json();
-    const cells: WeatherCell[] = [];
-
-    // Open-Meteo returns array for multiple points
-    if (Array.isArray(data)) {
-      for (let i = 0; i < data.length; i++) {
-        const waveHeight = data[i]?.current?.wave_height ?? 1.0;
-        const windKnots = 12; // Open-Meteo marine doesn't always give wind, fallback
-        cells.push({
-          lat: SAMPLE_POINTS[i][0],
-          lng: SAMPLE_POINTS[i][1],
-          windSpeedKnots: windKnots,
-          waveHeightM: waveHeight,
-          condition: classifyCondition(windKnots, waveHeight),
-          fetchedAt: now,
-        });
-      }
-    } else {
-      // Single point response or unexpected format — use defaults
-      for (const pt of SAMPLE_POINTS) {
-        const waveHeight = data?.current?.wave_height ?? 1.0;
-        cells.push({
-          lat: pt[0], lng: pt[1],
-          windSpeedKnots: 12,
-          waveHeightM: waveHeight,
-          condition: classifyCondition(12, waveHeight),
-          fetchedAt: now,
-        });
-      }
-    }
-
+    const cells = await fetchOpenMeteoCells(SAMPLE_POINTS, now);
     cachedWeather = cells;
+    cachedReport = buildReport(cells, 'open-meteo', now);
     lastFetchTime = now;
-    logger.ok(`Weather updated: ${cells.filter(c => c.condition === 'adverse').length} adverse cells`);
-    return cells;
+    lastWeatherError = null;
+    logger.ok(`Weather updated: ${cachedReport.adverseCells} adverse, ${cachedReport.moderateCells} moderate cells`);
+    return getCachedWeather();
   } catch (err) {
-    logger.warn(`Weather fetch failed, using fallback clear weather`);
-    cachedWeather = SAMPLE_POINTS.map(([lat, lng]) => ({
-      lat, lng,
-      windSpeedKnots: 10,
-      waveHeightM: 1.0,
-      condition: 'clear' as WeatherCondition,
-      fetchedAt: now,
-    }));
+    lastWeatherError = err instanceof Error ? err.message : String(err);
+    logger.warn(`Open-Meteo fetch failed, using fallback weather: ${lastWeatherError}`);
+    cachedWeather = fallbackCells(now, 'fallback');
+    cachedReport = buildReport(cachedWeather, 'fallback', now);
     lastFetchTime = now;
-    return cachedWeather;
+    return getCachedWeather();
   }
 }
 
-/** Get weather for a ship position (nearest cell lookup) */
 export function getWeatherAtPosition(lat: number, lng: number): WeatherCell {
-  // Check demo adverse zone first
   if (demoAdverseZone) {
     const dist = haversineKm(lat, lng, demoAdverseZone.lat, demoAdverseZone.lng);
     if (dist <= demoAdverseZone.radius) {
-      return {
-        lat, lng,
+      const cell: WeatherCell = {
+        lat,
+        lng,
         windSpeedKnots: 35,
+        windGustKnots: 45,
         waveHeightM: 4.0,
+        temperatureC: 31,
+        precipitationMm: 2.5,
+        precipitationProbability: 80,
+        cloudCover: 92,
         condition: 'adverse',
+        riskScore: 95,
         fetchedAt: Date.now(),
       };
+      cell.summary = summarizeCell(cell);
+      return cell;
     }
   }
 
   if (cachedWeather.length === 0) {
-    return { lat, lng, windSpeedKnots: 10, waveHeightM: 1.0, condition: 'clear', fetchedAt: Date.now() };
+    const fallback = fallbackCells(Date.now(), 'fallback')[0];
+    return { ...fallback, lat, lng };
   }
 
   let nearest = cachedWeather[0];
@@ -151,5 +289,24 @@ export function getWeatherAtPosition(lat: number, lng: number): WeatherCell {
 }
 
 export function getCachedWeather(): WeatherCell[] {
-  return cachedWeather;
+  return applyDemoWeather(cachedWeather);
+}
+
+export function getWeatherReport(): WeatherReport {
+  const cells = getCachedWeather();
+  if (!cachedReport) return buildReport(cells.length ? cells : fallbackCells(Date.now(), 'fallback'), 'fallback');
+  return buildReport(cells, cachedReport.source, cachedReport.generatedAt);
+}
+
+export function getWeatherStatus() {
+  const report = getWeatherReport();
+  return {
+    enabled: process.env.WEATHER_ENABLED !== 'false',
+    source: report.source,
+    endpoint: OPEN_METEO_URL,
+    lastFetchTime,
+    lastError: lastWeatherError,
+    cellCount: report.cells.length,
+    summary: report.summary,
+  };
 }

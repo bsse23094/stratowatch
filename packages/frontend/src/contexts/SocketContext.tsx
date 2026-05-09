@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { getSocket } from '../lib/socket';
 import { playAlertSound } from '../lib/audioAlert';
-import type { Ship, Alert, RestrictedZone, Directive, WeatherCell, FleetStatePayload, FleetSnapshot, UserRole } from '../types';
+import type { Ship, Alert, RestrictedZone, Directive, WeatherCell, FleetStatePayload, FleetSnapshot, UserRole, MaydayIncident, RescueDirective } from '../types';
 import { Socket } from 'socket.io-client';
 
 interface AppState {
@@ -12,6 +12,8 @@ interface AppState {
   zones: RestrictedZone[];
   directives: Directive[];
   weather: WeatherCell[];
+  maydays: MaydayIncident[];
+  rescueDirectives: RescueDirective[];
   tick: number;
   role: UserRole;
   setRole: (r: UserRole) => void;
@@ -35,6 +37,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [zones, setZones] = useState<RestrictedZone[]>([]);
   const [directives, setDirectives] = useState<Directive[]>([]);
   const [weather, setWeather] = useState<WeatherCell[]>([]);
+  const [maydays, setMaydays] = useState<MaydayIncident[]>([]);
+  const [rescueDirectives, setRescueDirectives] = useState<RescueDirective[]>([]);
   const [tick, setTick] = useState(0);
   const [role, setRole] = useState<UserRole>('command');
   const [captainShipId, setCaptainShipId] = useState('MV-1');
@@ -53,6 +57,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setAlerts(data.alerts);
         setDirectives(data.directives);
         setWeather(data.weather);
+        setMaydays(data.maydays || []);
+        setRescueDirectives(data.rescueDirectives || []);
         setTick(data.tick);
       }
     });
@@ -88,6 +94,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setWeather(w);
     });
 
+    socket.on('mayday:created', (mayday: MaydayIncident) => {
+      setMaydays(prev => [mayday, ...prev.filter(item => item.id !== mayday.id)]);
+    });
+
+    socket.on('mayday:updated', (mayday: MaydayIncident) => {
+      setMaydays(prev => prev.map(item => item.id === mayday.id ? mayday : item));
+    });
+
+    socket.on('rescue:plan_generated', (mayday: MaydayIncident) => {
+      setMaydays(prev => [mayday, ...prev.filter(item => item.id !== mayday.id)]);
+    });
+
+    socket.on('rescue:directive_created', (directive: RescueDirective) => {
+      setRescueDirectives(prev => [directive, ...prev.filter(item => item.id !== directive.id)]);
+    });
+
+    socket.on('rescue:directive_responded', (data: { mayday: MaydayIncident; directive: RescueDirective }) => {
+      setMaydays(prev => prev.map(item => item.id === data.mayday.id ? data.mayday : item));
+      setRescueDirectives(prev => prev.map(item => item.id === data.directive.id ? data.directive : item));
+    });
+
     socket.on('playback:snapshot', (snapshot: FleetSnapshot) => {
       setPlaybackSnapshot(snapshot);
     });
@@ -97,7 +124,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AppContext.Provider value={{
-      socket, connected, ships, alerts, zones, directives, weather, tick,
+      socket, connected, ships, alerts, zones, directives, weather, maydays, rescueDirectives, tick,
       role, setRole, captainShipId, setCaptainShipId,
       selectedShipId, setSelectedShipId,
       playbackMode, setPlaybackMode, playbackSnapshot, setPlaybackSnapshot,

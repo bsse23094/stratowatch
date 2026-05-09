@@ -1,42 +1,38 @@
 import { useApp } from '../../contexts/SocketContext';
 import { StatusBadge } from '../ui/StatusBadge';
 import { FuelGauge } from '../ui/FuelGauge';
-import { formatETA } from '../../lib/formatters';
+import { Anchor, Gauge, Navigation, Package } from 'lucide-react';
 
 export function FleetTable() {
-  const { ships, setSelectedShipId } = useApp();
+  const { ships, setSelectedShipId, selectedShipId } = useApp();
 
   return (
-    <div className="overflow-y-auto max-h-[312px]">
-      <table className="w-full text-xs border-separate border-spacing-0">
-        <thead className="sticky top-0 bg-[#0b1728] z-10">
-          <tr className="text-[#93a4ba] font-mono uppercase tracking-[0.12em]">
-            <th className="text-left py-2 px-2 font-medium">Ship</th>
-            <th className="text-left py-2 px-1 font-medium">Status</th>
-            <th className="text-left py-2 px-1 font-medium">Fuel</th>
-            <th className="text-right py-2 px-2 font-medium">Spd</th>
-            <th className="text-right py-2 px-2 font-medium">ETA</th>
-          </tr>
-        </thead>
-        <tbody>
-          {ships.map(ship => (
-            <tr
-              key={ship.shipId}
-              className="border-t border-[#213753]/60 hover:bg-cyan-300/5 cursor-pointer transition-colors"
-              onClick={() => setSelectedShipId(ship.shipId)}
-            >
-              <td className="py-2 px-2">
-                <div className="font-bold text-white">{ship.shipId}</div>
-                <div className="text-[#93a4ba] truncate max-w-[92px]">{ship.name}</div>
-              </td>
-              <td className="py-2 px-1"><StatusBadge status={ship.status} /></td>
-              <td className="py-2 px-1 w-24"><FuelGauge fuel={ship.fuel} max={ship.maxFuel} /></td>
-              <td className="py-2 px-2 text-right font-mono text-[#93a4ba] tabular-nums">{ship.speed}kt</td>
-              <td className="py-2 px-2 text-right font-mono text-[#93a4ba] tabular-nums">{formatETA(ship.eta)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="fleet-card-list">
+      {ships.map(ship => (
+        <button
+          key={ship.shipId}
+          type="button"
+          className={`fleet-vessel-card ${selectedShipId === ship.shipId ? 'fleet-vessel-card--selected' : ''}`}
+          onClick={() => setSelectedShipId(ship.shipId)}
+        >
+          <div className="fleet-vessel-card__top">
+            <div className="fleet-vessel-card__icon"><Navigation size={16} /></div>
+            <div className="min-w-0">
+              <strong>{ship.shipId}</strong>
+              <span>{ship.name}</span>
+            </div>
+            <StatusBadge status={ship.status} />
+          </div>
+          <div className="fleet-vessel-card__fuel">
+            <FuelGauge fuel={ship.fuel} max={ship.maxFuel} compact />
+          </div>
+          <div className="fleet-vessel-card__meta">
+            <span><Gauge size={13} />{ship.speed} kt</span>
+            <span><Anchor size={13} />{ship.destination}</span>
+            <span><Package size={13} />{ship.cargo}</span>
+          </div>
+        </button>
+      ))}
     </div>
   );
 }

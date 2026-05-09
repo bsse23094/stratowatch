@@ -9,9 +9,10 @@ import { fleetState } from '../state/fleetState';
 import { moveByHeading, fuelBurn, knotsToNmPerSec } from '../lib/movement';
 import { haversineNm, bearing } from '../lib/haversine';
 import { getPortById } from '../config/fleet';
-import { checkGeofenceBreaches, checkProximity, checkFuelStatus, fireArrivalAlert } from './alertService';
+import { checkGeofenceBreaches, checkProximity, checkFuelStatus, fireArrivalAlert, checkWeatherExposure } from './alertService';
 import { computeRoute, hasReachedWaypoint, getHeadingToNextWaypoint } from './routingService';
 import { getWeatherAtPosition, fetchWeather, getCachedWeather } from './weatherService';
+import { getActiveMaydays, getRescueDirectives, updateRescueProgress } from './rescueOrchestratorService';
 import { persistSnapshot, persistAlert } from './persistenceService';
 import { logger } from '../lib/logger';
 
@@ -74,6 +75,11 @@ function tick(): void {
     // Weather check
     const weather = getWeatherAtPosition(ship.position[0], ship.position[1]);
     ship.inAdverseWeather = weather.condition === 'adverse';
+    const weatherAlert = checkWeatherExposure(ship, weather);
+    if (weatherAlert) {
+      newAlerts.push(weatherAlert);
+      persistAlert(weatherAlert);
+    }
 
     // Route following — update heading toward next waypoint
     if (ship.route && ship.route.waypoints.length > 0) {
@@ -144,6 +150,7 @@ function tick(): void {
   const proximityAlerts = checkProximity(ships);
   newAlerts.push(...proximityAlerts);
   proximityAlerts.forEach(a => persistAlert(a));
+  updateRescueProgress(io || undefined);
 
   // ── Broadcast fleet state ──
   if (io) {
@@ -153,6 +160,8 @@ function tick(): void {
       alerts: fleetState.alerts.slice(-100),
       directives: fleetState.directives.slice(-50),
       weather: getCachedWeather(),
+      maydays: getActiveMaydays(),
+      rescueDirectives: getRescueDirectives(),
       tick: fleetState.tick,
       timestamp: now,
     });

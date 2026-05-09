@@ -70,6 +70,10 @@ cd packages/backend && npm install && npm run dev
 cd packages/frontend && npm install && npm run dev
 ```
 
+## Live Deployment
+
+- Production frontend: https://frontend-160wxzr4b-ahmed-ayyans-projects.vercel.app
+
 ## Supabase Setup
 
 1. Create a Supabase project.
@@ -87,11 +91,54 @@ Supabase is async persistence only. If env vars are missing, STRATOWATCH logs a 
 
 If Groq is missing or unavailable, distress analysis and AI advisor use deterministic fallbacks.
 
+## ElevenLabs Kai Voice Assistant
+
+The frontend includes the ElevenLabs Conversational AI widget for Kai, mounted as a floating command assistant in the bottom-right of the app.
+
+Widget agent:
+
+```html
+<elevenlabs-convai agent-id="agent_1301kr642ybefbaahrfyn2cd5yzc"></elevenlabs-convai>
+```
+
+Kai should be configured in the ElevenLabs dashboard as an operational maritime crisis assistant:
+
+- Speak concisely like a command-center watch officer.
+- Use tool results only; do not invent ships, alerts, or incidents.
+- If data is absent, say it is not currently reported.
+- Prioritize critical alerts, distress, geofence breaches, proximity danger, fuel risk, rerouting, and weather exposure.
+
+Tool-ready backend endpoints:
+
+- `GET /api/ai/context` — concise live operational context for voice answers.
+- `GET /api/fleet` — full live fleet, zones, and recent alerts.
+- `GET /api/alerts?active=true` — active unresolved alerts.
+- `GET /api/ships/:id` — ship-specific state, active alerts, directives, and weather exposure.
+- `GET /api/weather/report` — live/fallback Open-Meteo operational weather report.
+
+For local ElevenLabs cloud tool calls, expose the backend with a tunnel:
+
+```bash
+cd packages/backend && npm run dev
+ngrok http 3001
+# or
+cloudflared tunnel --url http://localhost:3001
+```
+
+Use the public tunnel URL as the base URL for ElevenLabs tools, for example:
+
+```text
+https://your-tunnel.example/api/ai/context
+```
+
+The backend uses permissive CORS for hackathon/demo operation, and no API keys are exposed to the browser.
+
 ## API Endpoints
 
 - `GET /api/health`
 - `GET /api/config`
 - `GET /api/fleet`
+- `GET /api/ships/:id`
 - `GET /api/alerts`
 - `POST /api/alerts/:id/ack`
 - `POST /api/directives`
@@ -102,7 +149,18 @@ If Groq is missing or unavailable, distress analysis and AI advisor use determin
 - `POST /api/zones`
 - `PUT /api/zones/:id`
 - `DELETE /api/zones/:id`
+- `GET /api/ai/context`
+- `GET /api/ai/status`
+- `POST /api/ai/chat`
 - `POST /api/ai/advisor`
+- `POST /api/mayday`
+- `GET /api/mayday`
+- `GET /api/mayday/:id`
+- `POST /api/mayday/:id/approve`
+- `POST /api/mayday/:id/cancel`
+- `POST /api/rescue-directives/:id/respond`
+- `GET /api/weather/report`
+- `POST /api/weather/refresh`
 - `POST /api/demo/geofence`
 - `POST /api/demo/proximity`
 - `POST /api/demo/distress`

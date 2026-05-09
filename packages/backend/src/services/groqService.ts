@@ -22,6 +22,13 @@ export function initGroq(): void {
   logger.ok('Groq AI service initialized');
 }
 
+export function getGroqStatus() {
+  return {
+    configured: Boolean(groq),
+    model: MODEL,
+  };
+}
+
 // ═══════════════════════════════════════════════════
 // DISTRESS ANALYSIS
 // ═══════════════════════════════════════════════════
@@ -176,8 +183,7 @@ export async function generateAdvisorRecommendations(
         type: a.type, severity: a.severity, shipId: a.shipId, message: a.message,
       })),
       zones: zones.filter(z => z.active).map(z => ({ id: z.id, name: z.name })),
-      weatherSummary: weather.filter(w => w.condition === 'adverse').length > 0
-        ? 'Adverse weather in some areas' : 'Clear weather',
+      weatherSummary: summarizeWeatherForAI(weather),
     };
 
     const completion = await groq.chat.completions.create({
@@ -238,19 +244,178 @@ Rules:
   }
 }
 
+export async function generateAdvisorChatResponse(
+  prompt: string,
+  ships: Ship[],
+  alerts: Alert[],
+  zones: RestrictedZone[],
+  weather: WeatherCell[]
+): Promise<{ answer: string; source: 'groq' | 'fallback'; model: string }> {
+  const cleanPrompt = prompt.trim();
+  if (!cleanPrompt) {
+    return {
+      answer: 'Ask a fleet operations question and I will brief it against the live state.',
+      source: 'fallback',
+      model: MODEL,
+    };
+  }
+
+  const context = buildAdvisorContext(ships, alerts, zones, weather);
+  if (!groq) {
+    return {
+      answer: fallbackAdvisorChat(cleanPrompt, context),
+      source: 'fallback',
+      model: MODEL,
+    };
+  }
+
+  try {
+    const completion = await groq.chat.completions.create({
+      model: MODEL,
+      messages: [
+        {
+          role: 'system',
+          content: 'You are STRATOWATCH Fleet Copilot. Answer command questions using only the supplied live maritime operations state. Be concise, operational, and specific. Do not invent ships or alerts.',
+        },
+        {
+          role: 'user',
+          content: `Live state:
+${JSON.stringify(context)}
+
+Question:
+${cleanPrompt}`,
+        },
+      ],
+      temperature: 0.2,
+      max_tokens: 350,
+    });
+
+    const answer = completion.choices[0]?.message?.content?.trim();
+    return {
+      answer: answer || fallbackAdvisorChat(cleanPrompt, context),
+      source: answer ? 'groq' : 'fallback',
+      model: MODEL,
+    };
+  } catch (err) {
+    logger.error('Groq advisor chat failed:', err);
+    return {
+      answer: fallbackAdvisorChat(cleanPrompt, context),
+      source: 'fallback',
+      model: MODEL,
+    };
+  }
+}
+
+function buildAdvisorContext(ships: Ship[], alerts: Alert[], zones: RestrictedZone[], weather: WeatherCell[]) {
+  const activeAlerts = alerts.filter(a => !a.acknowledged && !a.resolvedAt);
+  const lowFuelShips = ships
+    .filter(s => s.maxFuel > 0 && s.fuel / s.maxFuel < 0.25)
+    .sort((a, b) => (a.fuel / a.maxFuel) - (b.fuel / b.maxFuel));
+  const distressedShips = ships.filter(s => ['distressed', 'stranded', 'out_of_fuel', 'insufficient_fuel'].includes(s.status));
+
+  return {
+    fleetSize: ships.length,
+    activeAlerts: activeAlerts.slice(0, 12).map(a => ({
+      type: a.type,
+      severity: a.severity,
+      shipId: a.shipId,
+      shipId2: a.shipId2,
+      message: a.message,
+    })),
+    criticalAlertCount: activeAlerts.filter(a => a.severity === 'critical').length,
+    lowFuelShips: lowFuelShips.slice(0, 8).map(s => ({
+      shipId: s.shipId,
+      name: s.name,
+      fuelPercent: Math.round((s.fuel / s.maxFuel) * 100),
+      fuel: Math.round(s.fuel),
+      fuelToDestination: Math.round(s.fuelToDestination || 0),
+      destination: s.destination,
+    })),
+    distressedShips: distressedShips.map(s => ({
+      shipId: s.shipId,
+      name: s.name,
+      status: s.status,
+      destination: s.destination,
+    })),
+    activeZones: zones.filter(z => z.active).map(z => ({ id: z.id, name: z.name, kind: z.kind || 'restricted' })),
+    weather: summarizeWeatherForAI(weather),
+    adverseWeatherCells: weather.filter(w => w.condition === 'adverse').length,
+    maxWindKnots: Math.max(...weather.map(w => w.windSpeedKnots), 0),
+    maxGustKnots: Math.max(...weather.map(w => w.windGustKnots || w.windSpeedKnots), 0),
+    maxPrecipitationProbability: Math.max(...weather.map(w => w.precipitationProbability || 0), 0),
+  };
+}
+
+function summarizeWeatherForAI(weather: WeatherCell[]): string {
+  if (weather.length === 0) return 'No weather feed loaded';
+  const adverse = weather.filter(w => w.condition === 'adverse').length;
+  const moderate = weather.filter(w => w.condition === 'moderate').length;
+  const maxWind = Math.max(...weather.map(w => w.windSpeedKnots), 0);
+  const maxGust = Math.max(...weather.map(w => w.windGustKnots || w.windSpeedKnots), 0);
+  const maxPrecip = Math.max(...weather.map(w => w.precipitationProbability || 0), 0);
+  const leadingCell = [...weather].sort((a, b) => (b.riskScore || 0) - (a.riskScore || 0))[0];
+  return `${adverse} adverse and ${moderate} moderate cells. Max wind ${maxWind.toFixed(0)} kt, gusts ${maxGust.toFixed(0)} kt, precipitation risk ${maxPrecip.toFixed(0)}%. Highest-risk cell: ${leadingCell?.summary || 'none'}`;
+}
+
+function fallbackAdvisorChat(prompt: string, context: ReturnType<typeof buildAdvisorContext>): string {
+  const lower = prompt.toLowerCase();
+  const topAlert = context.activeAlerts[0];
+  const topFuel = context.lowFuelShips[0];
+  const distress = context.distressedShips[0];
+
+  if (lower.includes('fuel') || lower.includes('range') || lower.includes('refuel')) {
+    if (!topFuel) return 'No vessel is currently below the 25% fuel threshold. Keep monitoring fuel-to-destination on ships entering adverse weather.';
+    return `${topFuel.shipId} is the fuel priority at ${topFuel.fuelPercent}% reserve with about ${topFuel.fuel}t remaining. Compare its ${topFuel.fuelToDestination}t destination estimate before issuing any reroute or refuel directive.`;
+  }
+
+  if (lower.includes('distress') || lower.includes('assist') || lower.includes('rescue')) {
+    if (distress) return `${distress.shipId} is the first assistance candidate because it is marked ${distress.status}. Open its latest alert, confirm crew status, then dispatch the nearest capable vessel or issue an assistance request.`;
+    if (topAlert) return `No ship is currently marked distressed, but ${topAlert.shipId || 'fleet'} has the leading active ${topAlert.severity} alert: ${topAlert.message}`;
+    return 'No active distress state is present. Keep a watch on critical alerts and captain assistance requests.';
+  }
+
+  if (lower.includes('weather')) {
+    return context.adverseWeatherCells > 0
+      ? `${context.adverseWeatherCells} adverse weather cell(s) are active. ${context.weather} Prioritize ships with low fuel or route exposure before approving speed increases.`
+      : `Weather is currently manageable in the cached operating picture. ${context.weather}`;
+  }
+
+  if (topAlert) {
+    return `Top priority is the ${topAlert.severity} ${topAlert.type} alert${topAlert.shipId ? ` on ${topAlert.shipId}` : ''}: ${topAlert.message} Next step: acknowledge it, verify vessel state, then issue a directive or assistance task.`;
+  }
+
+  return `Fleet picture: ${context.fleetSize} vessels, ${context.criticalAlertCount} critical alerts, ${context.lowFuelShips.length} low-fuel vessels, and ${context.weather}. Operations look stable; keep monitoring route, fuel, weather, and zone exposure.`;
+}
+
 function fallbackAdvisorRecommendations(ships: Ship[], alerts: Alert[]): AIAdvisorRecommendation[] {
   const recs: AIAdvisorRecommendation[] = [];
   let priority = 1;
 
-  // Check for low fuel ships
-  const lowFuel = ships.filter(s => s.status === 'insufficient_fuel' || s.fuel < 1000);
+  const lowFuel = ships.filter(s => {
+    const reserveRatio = s.maxFuel > 0 ? s.fuel / s.maxFuel : 1;
+    const cannotReachDestination =
+      typeof s.fuelToDestination === 'number' && s.fuelToDestination > 0 && s.fuel < s.fuelToDestination;
+
+    return (
+      s.status === 'insufficient_fuel' ||
+      s.status === 'out_of_fuel' ||
+      cannotReachDestination ||
+      reserveRatio < 0.15
+    );
+  });
   for (const s of lowFuel) {
+    const reservePercent = s.maxFuel > 0 ? Math.round((s.fuel / s.maxFuel) * 100) : null;
+    const cannotReachDestination =
+      typeof s.fuelToDestination === 'number' && s.fuelToDestination > 0 && s.fuel < s.fuelToDestination;
+
     recs.push({
       priority: priority++,
       shipId: s.shipId,
       type: 'assist',
-      summary: `${s.name} critically low on fuel (${s.fuel.toFixed(0)}t)`,
-      reasoning: 'Ship may become stranded before reaching destination',
+      summary: `${s.name} fuel risk (${reservePercent ?? '?'}% reserve, ${s.fuel.toFixed(0)}t remaining)`,
+      reasoning: cannotReachDestination
+        ? 'Fuel estimate is below projected fuel required to reach destination'
+        : 'Fuel reserve is below the operating threshold',
       suggestedAction: 'Divert to nearest port for refueling',
       urgency: 'immediate',
     });

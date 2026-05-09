@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { demoGeofence, demoProximity, demoDistress, demoLowFuel, demoWeather, demoReset } from '../services/demoService';
+import { demoGeofence, demoProximity, demoDistress, demoLowFuel, demoWeather, demoReset, demoMayday } from '../services/demoService';
 
 const router = Router();
 
@@ -18,6 +18,12 @@ router.post('/demo/proximity', (req, res) => {
 router.post('/demo/distress', async (req, res) => {
   const io = (req as any).io;
   await demoDistress(io);
+  res.json({ success: true });
+});
+
+router.post('/demo/mayday', async (req, res) => {
+  const io = (req as any).io;
+  await demoMayday(io);
   res.json({ success: true });
 });
 

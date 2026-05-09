@@ -73,10 +73,35 @@ create table if not exists playback_events (
   payload jsonb not null
 );
 
+create table if not exists mayday_incidents (
+  id text primary key,
+  distressed_ship_id text not null,
+  status text not null,
+  emergency_type text not null,
+  captain_message text not null,
+  ai_analysis jsonb not null,
+  rescue_plan jsonb,
+  created_at bigint not null,
+  updated_at bigint not null
+);
+
+create table if not exists rescue_directives (
+  id text primary key,
+  mayday_id text not null,
+  rescue_ship_id text not null,
+  distressed_ship_id text not null,
+  status text not null,
+  message text not null,
+  created_at bigint not null,
+  responded_at bigint
+);
+
 -- Indexes
 create index if not exists alerts_created_at on alerts(created_at desc);
 create index if not exists snapshots_timestamp on fleet_snapshots(timestamp desc);
 create index if not exists snapshots_index on fleet_snapshots(snapshot_index);
+create index if not exists mayday_incidents_created_at on mayday_incidents(created_at desc);
+create index if not exists rescue_directives_mayday_id on rescue_directives(mayday_id);
 
 -- ⚠ DEMO-ONLY: Permissive RLS policies
 -- In production, replace with proper auth-based policies
@@ -87,6 +112,8 @@ alter table restricted_zones enable row level security;
 alter table distress_reports enable row level security;
 alter table fleet_snapshots enable row level security;
 alter table playback_events enable row level security;
+alter table mayday_incidents enable row level security;
+alter table rescue_directives enable row level security;
 
 drop policy if exists "Allow all on alerts" on alerts;
 drop policy if exists "Allow all on directives" on directives;
@@ -95,6 +122,8 @@ drop policy if exists "Allow all on restricted_zones" on restricted_zones;
 drop policy if exists "Allow all on distress_reports" on distress_reports;
 drop policy if exists "Allow all on fleet_snapshots" on fleet_snapshots;
 drop policy if exists "Allow all on playback_events" on playback_events;
+drop policy if exists "Allow all on mayday_incidents" on mayday_incidents;
+drop policy if exists "Allow all on rescue_directives" on rescue_directives;
 
 create policy "Allow all on alerts" on alerts for all using (true) with check (true);
 create policy "Allow all on directives" on directives for all using (true) with check (true);
@@ -103,3 +132,5 @@ create policy "Allow all on restricted_zones" on restricted_zones for all using 
 create policy "Allow all on distress_reports" on distress_reports for all using (true) with check (true);
 create policy "Allow all on fleet_snapshots" on fleet_snapshots for all using (true) with check (true);
 create policy "Allow all on playback_events" on playback_events for all using (true) with check (true);
+create policy "Allow all on mayday_incidents" on mayday_incidents for all using (true) with check (true);
+create policy "Allow all on rescue_directives" on rescue_directives for all using (true) with check (true);

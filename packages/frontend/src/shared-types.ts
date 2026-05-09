@@ -102,15 +102,36 @@ export interface WeatherCell {
   lat: number;
   lng: number;
   windSpeedKnots: number;
+  windGustKnots?: number;
   waveHeightM: number;
+  temperatureC?: number;
+  precipitationMm?: number;
+  precipitationProbability?: number;
+  cloudCover?: number;
   condition: WeatherCondition;
+  riskScore?: number;
+  summary?: string;
   fetchedAt: number;
+}
+
+export interface WeatherReport {
+  generatedAt: number;
+  source: 'open-meteo' | 'fallback' | 'disabled';
+  summary: string;
+  adverseCells: number;
+  moderateCells: number;
+  maxWindKnots: number;
+  maxGustKnots: number;
+  maxWaveHeightM: number;
+  maxPrecipitationProbability: number;
+  cells: WeatherCell[];
 }
 
 export type AlertType =
   | 'geofence_breach'
   | 'proximity_warning'
   | 'distress'
+  | 'mayday'
   | 'insufficient_fuel'
   | 'stranded'
   | 'stopped'
@@ -207,6 +228,163 @@ export interface FleetStatePayload {
   alerts: Alert[];
   directives: Directive[];
   weather: WeatherCell[];
+  maydays: MaydayIncident[];
+  rescueDirectives: RescueDirective[];
   tick: number;
   timestamp: number;
+}
+
+export type CaptainActionType =
+  | 'HOLD_POSITION'
+  | 'REDUCE_SPEED'
+  | 'RESUME_ROUTE'
+  | 'REQUEST_REROUTE'
+  | 'MARK_RESOLVED';
+
+export interface ShipEvent {
+  id: string;
+  shipId: string;
+  type: string;
+  message: string;
+  payload?: Record<string, unknown>;
+  createdAt: number;
+}
+
+export interface AssistanceCandidate {
+  shipId: string;
+  name: string;
+  distanceKm: number;
+  etaMinutes: number;
+  reason: string;
+}
+
+export interface AssistanceRequest {
+  id: string;
+  shipId: string;
+  type: 'fuel' | 'medical' | 'mechanical' | 'escort' | 'evacuation' | 'cargo';
+  message?: string;
+  status: 'pending' | 'approved' | 'declined' | 'fulfilled';
+  nearbyCandidates: AssistanceCandidate[];
+  createdAt: number;
+}
+
+export type MaydayEmergencyType =
+  | 'fire'
+  | 'engine_failure'
+  | 'medical'
+  | 'fuel_leak'
+  | 'security'
+  | 'collision'
+  | 'flooding'
+  | 'other';
+
+export type MaydayStatus =
+  | 'active'
+  | 'rescue_pending'
+  | 'rescue_approved'
+  | 'en_route'
+  | 'arrived'
+  | 'resolved'
+  | 'cancelled';
+
+export interface RescueCandidate {
+  shipId: string;
+  name: string;
+  distanceKm: number;
+  etaMinutes: number;
+  estimatedFuelCost: number;
+  canAssist: boolean;
+  route: [number, number][];
+  riskLevel: 'low' | 'medium' | 'high';
+  reason: string;
+  score: number;
+}
+
+export interface RescuePlan {
+  id: string;
+  maydayId: string;
+  distressedShipId: string;
+  candidates: RescueCandidate[];
+  selectedCandidateId?: string;
+  status: 'draft' | 'approved' | 'declined' | 'in_progress' | 'arrived';
+  generatedAt: number;
+  aiRecommendation?: {
+    recommendedShipId: string;
+    reasoning: string;
+    riskNotes: string;
+  };
+}
+
+export interface MaydayIncident {
+  id: string;
+  distressedShipId: string;
+  status: MaydayStatus;
+  emergencyType: MaydayEmergencyType;
+  captainMessage: string;
+  aiAnalysis: DistressAnalysis;
+  rescuePlan?: RescuePlan;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface RescueDirective {
+  id: string;
+  maydayId: string;
+  rescueShipId: string;
+  distressedShipId: string;
+  status: 'pending' | 'accepted' | 'declined' | 'completed';
+  message: string;
+  createdAt: number;
+  respondedAt?: number;
+}
+
+export interface CaptainStatusBeacon {
+  id: string;
+  shipId: string;
+  status: 'all_clear' | 'monitoring_risk' | 'need_command_review' | 'distress_active' | 'assistance_required';
+  note?: string;
+  createdAt: number;
+}
+
+export interface VoiceAssistantContext {
+  timestamp: number;
+  fleetStatus: {
+    activeShips: number;
+    totalShips: number;
+    criticalAlerts: number;
+    warningAlerts: number;
+    reroutingShips: number;
+    distressedShips: number;
+    lowFuelShips: number;
+  };
+  criticalIncidents: Array<{
+    shipId: string | null;
+    shipName: string | null;
+    type: string;
+    severity: AlertSeverity;
+    summary: string;
+  }>;
+  proximityWarnings: Array<{
+    ships: string[];
+    distanceKm: number | null;
+    summary: string;
+  }>;
+  weather: {
+    adverseZones: number;
+    moderateZones: number;
+    summary: string;
+    maxWindKnots: number;
+    maxGustKnots: number;
+    maxPrecipitationProbability: number;
+  };
+  zones: {
+    activeRestrictedZones: number;
+    activeWeatherZones: number;
+  };
+  vessels: {
+    distress: Array<{ shipId: string; shipName: string; status: string }>;
+    rerouting: Array<{ shipId: string; shipName: string; destination: string }>;
+    weatherExposed: Array<{ shipId: string; shipName: string }>;
+  };
+  voiceAssistantGuidance: string;
 }

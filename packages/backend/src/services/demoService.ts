@@ -9,6 +9,7 @@ import { fleetState } from '../state/fleetState';
 import { createAlert, clearDemoAlertKeys } from './alertService';
 import { computeRoute, initRouting } from './routingService';
 import { analyzeDistress } from './groqService';
+import { clearMaydayState, createMaydayIncident } from './rescueOrchestratorService';
 import { setDemoWeatherZone } from './weatherService';
 import { persistAlert, persistZone } from './persistenceService';
 import { v4 as uuid } from 'uuid';
@@ -75,6 +76,21 @@ export async function demoDistress(io: SocketIOServer): Promise<void> {
   logger.info('Demo: Distress scenario triggered for MV-7');
 }
 
+export async function demoMayday(io: SocketIOServer): Promise<void> {
+  const mv7 = fleetState.getShip('MV-7');
+  if (!mv7) return;
+  const message = 'Engine room fire, 2 crew injured, fuel line ruptured, requesting immediate medical and escort assistance.';
+  const analysis = await analyzeDistress(mv7, message);
+  await createMaydayIncident({
+    shipId: mv7.shipId,
+    emergencyType: 'fire',
+    message,
+    aiAnalysis: analysis,
+    io,
+  });
+  logger.info('Demo: Mayday Protocol triggered for MV-7');
+}
+
 export function demoLowFuel(io: SocketIOServer): void {
   const mv7 = fleetState.getShip('MV-7');
   if (mv7) {
@@ -99,6 +115,7 @@ export function demoWeather(io: SocketIOServer): void {
 
 export function demoReset(io: SocketIOServer): void {
   clearDemoAlertKeys();
+  clearMaydayState();
   setDemoWeatherZone(null);
   fleetState.reset();
   initRouting();
@@ -122,6 +139,8 @@ export function demoReset(io: SocketIOServer): void {
     alerts: fleetState.alerts,
     directives: fleetState.directives,
     weather: [],
+    maydays: [],
+    rescueDirectives: [],
     tick: fleetState.tick,
     timestamp: Date.now(),
   });

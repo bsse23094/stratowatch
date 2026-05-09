@@ -3,7 +3,7 @@
 // Creates, deduplicates, and manages alerts
 // ═══════════════════════════════════════════════════════════
 
-import { Alert, AlertType, AlertSeverity, Ship, RestrictedZone } from '../types';
+import { Alert, AlertType, AlertSeverity, Ship, RestrictedZone, WeatherCell } from '../types';
 import { fleetState } from '../state/fleetState';
 import { haversineKm } from '../lib/haversine';
 import { findZoneContainingPoint } from '../lib/geo';
@@ -128,6 +128,28 @@ export function checkFuelStatus(ship: Ship): Alert | null {
     }
   }
   return null;
+}
+
+export function checkWeatherExposure(ship: Ship, weather: WeatherCell): Alert | null {
+  if (ship.status === 'arrived' || ship.status === 'stopped') return null;
+  if (weather.condition === 'clear') {
+    activeAlertKeys.delete(`weather:${ship.shipId}`);
+    return null;
+  }
+
+  const key = `weather:${ship.shipId}`;
+  if (activeAlertKeys.has(key)) return null;
+
+  const severity: AlertSeverity = weather.condition === 'adverse' ? 'warning' : 'info';
+  if (weather.condition === 'moderate' && (weather.riskScore || 0) < 55) return null;
+
+  activeAlertKeys.add(key);
+  return createAlert(
+    'weather_adverse',
+    severity,
+    `${ship.name} (${ship.shipId}) is exposed to ${weather.condition} weather near ${weather.lat.toFixed(2)}, ${weather.lng.toFixed(2)}: ${weather.summary || `${weather.windSpeedKnots.toFixed(0)} kt wind`}. Fuel burn and ETA may increase.`,
+    { shipId: ship.shipId }
+  );
 }
 
 /** Fire an arrival alert */

@@ -33,6 +33,10 @@ import zoneRoutes from './routes/zoneRoutes';
 import historyRoutes from './routes/historyRoutes';
 import aiRoutes from './routes/aiRoutes';
 import demoRoutes from './routes/demoRoutes';
+import captainRoutes from './routes/captainRoutes';
+import assistanceRoutes from './routes/assistanceRoutes';
+import shipEventRoutes from './routes/shipEventRoutes';
+import maydayRoutes from './routes/maydayRoutes';
 
 const PORT = parseInt(process.env.PORT || '3001', 10);
 
@@ -47,7 +51,11 @@ const io = new SocketIOServer(server, {
 });
 
 // ── Middleware ──
-app.use(cors());
+app.use(cors({
+  origin: '*',
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+}));
 app.use(express.json());
 
 // Attach io to request for routes to use
@@ -66,6 +74,10 @@ app.use('/api', zoneRoutes);
 app.use('/api', historyRoutes);
 app.use('/api', aiRoutes);
 app.use('/api', demoRoutes);
+app.use('/api', captainRoutes);
+app.use('/api', assistanceRoutes);
+app.use('/api', shipEventRoutes);
+app.use('/api', maydayRoutes);
 
 // Error handling
 app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {

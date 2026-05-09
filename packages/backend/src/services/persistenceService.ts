@@ -4,26 +4,90 @@
 // ═══════════════════════════════════════════════════════════
 
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { Alert, Directive, DirectiveResponse, RestrictedZone, DistressAnalysis, FleetSnapshot } from '../types';
+import { Alert, Directive, DirectiveResponse, RestrictedZone, DistressAnalysis, FleetSnapshot, MaydayIncident, RescueDirective } from '../types';
 import { logger } from '../lib/logger';
 
 let supabase: SupabaseClient | null = null;
+let persistenceStatus = {
+  configured: false,
+  connected: false,
+  reason: 'not initialized',
+  urlHost: undefined as string | undefined,
+  keySource: undefined as 'service_role' | 'anon' | undefined,
+  checkedAt: undefined as number | undefined,
+};
+
+function isPlaceholder(value: string | undefined): boolean {
+  return !value || value.includes('your_') || value.includes('your-') || value.includes('example');
+}
+
+function hostFromUrl(value: string | undefined): string | undefined {
+  try {
+    return value ? new URL(value).host : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export function initPersistence(): void {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const anonKey = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = !isPlaceholder(serviceRoleKey) ? serviceRoleKey : !isPlaceholder(anonKey) ? anonKey : undefined;
+  const keySource = key === serviceRoleKey ? 'service_role' : key === anonKey ? 'anon' : undefined;
+  const urlHost = hostFromUrl(url);
 
-  if (!url || !key || url.includes('your_') || key.includes('your_')) {
+  persistenceStatus = {
+    configured: Boolean(url && key && !isPlaceholder(url) && urlHost),
+    connected: false,
+    reason: keySource === 'anon'
+      ? 'using anon/publishable key; service role key is not configured'
+      : 'Supabase credentials are missing or placeholder values',
+    urlHost,
+    keySource,
+    checkedAt: Date.now(),
+  };
+
+  if (!persistenceStatus.configured) {
     logger.warn('Supabase not configured — running in memory-only mode');
     return;
   }
 
   try {
-    supabase = createClient(url, key);
-    logger.ok('Supabase persistence connected');
+    supabase = createClient(url as string, key as string);
+    persistenceStatus.reason = 'client initialized; checking database reachability';
+    logger.ok(`Supabase persistence configured (${urlHost}, ${keySource} key)`);
+    void checkPersistenceConnection();
   } catch (err) {
+    persistenceStatus.connected = false;
+    persistenceStatus.reason = err instanceof Error ? err.message : String(err);
+    persistenceStatus.checkedAt = Date.now();
     logger.error('Supabase init failed:', err);
   }
+}
+
+export function getPersistenceStatus() {
+  return { ...persistenceStatus };
+}
+
+export async function checkPersistenceConnection(): Promise<typeof persistenceStatus> {
+  if (!supabase) return getPersistenceStatus();
+
+  try {
+    const { error } = await supabase.from('alerts').select('id', { head: true, count: 'exact' }).limit(1);
+    persistenceStatus.connected = !error;
+    persistenceStatus.reason = error ? error.message : 'connected';
+    persistenceStatus.checkedAt = Date.now();
+    if (error) logger.warn(`Supabase reachability check failed: ${error.message}`);
+    else logger.ok('Supabase persistence reachable');
+  } catch (err) {
+    persistenceStatus.connected = false;
+    persistenceStatus.reason = err instanceof Error ? err.message : String(err);
+    persistenceStatus.checkedAt = Date.now();
+    logger.warn(`Supabase reachability check failed: ${persistenceStatus.reason}`);
+  }
+
+  return getPersistenceStatus();
 }
 
 // All methods are fire-and-forget. Never block the simulator.
@@ -115,5 +179,38 @@ export function persistSnapshot(snapshot: FleetSnapshot): void {
     zones: snapshot.zones,
   }).then(({ error }) => {
     if (error) logger.error('Persist snapshot failed:', error.message);
+  });
+}
+
+export function persistMayday(mayday: MaydayIncident): void {
+  if (!supabase) return;
+  supabase.from('mayday_incidents').upsert({
+    id: mayday.id,
+    distressed_ship_id: mayday.distressedShipId,
+    status: mayday.status,
+    emergency_type: mayday.emergencyType,
+    captain_message: mayday.captainMessage,
+    ai_analysis: mayday.aiAnalysis,
+    rescue_plan: mayday.rescuePlan,
+    created_at: mayday.createdAt,
+    updated_at: mayday.updatedAt,
+  }).then(({ error }) => {
+    if (error) logger.error('Persist mayday failed:', error.message);
+  });
+}
+
+export function persistRescueDirective(directive: RescueDirective): void {
+  if (!supabase) return;
+  supabase.from('rescue_directives').upsert({
+    id: directive.id,
+    mayday_id: directive.maydayId,
+    rescue_ship_id: directive.rescueShipId,
+    distressed_ship_id: directive.distressedShipId,
+    status: directive.status,
+    message: directive.message,
+    created_at: directive.createdAt,
+    responded_at: directive.respondedAt,
+  }).then(({ error }) => {
+    if (error) logger.error('Persist rescue directive failed:', error.message);
   });
 }
